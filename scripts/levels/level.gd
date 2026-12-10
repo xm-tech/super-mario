@@ -223,12 +223,30 @@ func _spawn_player() -> void:
 	if GameState.checkpoint_active:
 		spawn_x = GameState.checkpoint_x
 		start_cell.x = int(spawn_x / TILE)
-	var surface := data.surface_row(start_cell.x)
-	var spawn_y := surface * TILE - 4.0
+	var surface := _find_ground_surface(int(spawn_x / TILE))
+	var spawn_y := surface * TILE - 1.0
 	player = PLAYER_SCENE.instantiate()
 	entities.add_child(player)
 	player.global_position = Vector2(spawn_x, spawn_y)
+	player.call("reset_for_spawn")
 	player.died.connect(_on_player_died)
+
+
+func _find_ground_surface(tile_x: int) -> int:
+	# Scan from the bottom up: the first solid hit is the surface the player can
+	# stand on, even when a floating block/pipe is above the same column.
+	for x in range(tile_x - 2, tile_x + 3):
+		var tx := clampi(x, 0, data.width - 1)
+		var surface := -1
+		# Walk up the contiguous solid column from the ground: a floating block
+		# above a gap must not win, while a staircase/pipe top must.
+		for ty in range(LevelData.GROUND_ROW, -1, -1):
+			if not data.is_solid_cell(tx, ty):
+				break
+			surface = ty
+		if surface >= 0:
+			return surface
+	return LevelData.GROUND_ROW
 
 
 func _setup_camera() -> void:
