@@ -492,6 +492,10 @@ def main():
                 out = make_sprite(raw_path, size, info)
             elif mode == "scene":
                 out = make_scene(raw_path, size, info)
+            elif mode == "strip" and key == "player_walk":
+                from build_walk_puppet import build as build_walk
+                out = build_walk()
+                info["builder"] = "tools/build_walk_puppet.py"
             elif mode == "strip":
                 out = make_strip(raw_path, size, info, frame_w=64, frame_h=112)
             elif mode == "atlas":

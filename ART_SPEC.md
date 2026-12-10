@@ -114,11 +114,12 @@ Notes:
 
 ## Walk cycle rebuild (2026-12)
 
-The original AI sheet (`player_walk.png`, 4×64×112) alternated facing direction between frames and repeated one stride, which made the head spin and legs never alternate in-game. The shipped sheet is rebuilt deterministically by `tools/compose_walk.py` from two 512×512 ComfyUI pose renders (`art/raw/walkpose_a_raw.png`, `art/raw/walkpose_e_raw.png`):
+The original AI sheet (`player_walk.png`, 4×64×112) alternated facing direction between frames, repeated one stride and kept the arms static, which made the head spin and the legs never alternate in-game. The shipped sheet is built by `tools/build_walk_puppet.py` from a FLUX.2 **multi-reference edit**:
 
-- each pose is keyed, cropped, fitted to 60×110 and rotated into a 64×112 cell (bottom aligned);
-- frames 2 and 4 are horizontal mirrors of a/e so the two leg phases are `right contact → left knee up → left contact → right knee up`;
-- the head/torso band (top 44 px) of frame 1 is pasted on every frame, so the head never turns or bobs;
-- arms are mirrored together with each half-cycle so they swing front/back instead of staying static.
+- character reference: `assets/sprites/player_idle.png`; pose reference: a black stick figure (right leg forward, near arm back); the render is `art/raw/walk_nearback_ref.png` (512×512, magenta background).
+- the render is keyed, cropped, fitted to 60×110 and bottom-aligned in a 64×112 cell (phase A).
+- phase B mirrors the **body below the chin** (never the head), so arms and legs swap phase; the boots are re-seated from A so the toes keep pointing right; tiny ankle slivers are cleaned deterministically.
+- the head band is copied byte-for-byte into every frame, so the head never turns; frames are emitted as `A, B, A, B` (two unique phases repeated to fill the 4-frame contract).
+- `tools/verify_walk.py` asserts: 4×64×112, identical head band, ground line, frame pairs, glove swing ≥6 px, boot silhouette shift; `tests/walk_anim_test.tscn` asserts the Godot AtlasTexture contract and head lock at runtime.
 
-Preview: `art/captures/walk_cycle_v2.gif`; frame strip: `art/captures/walk_v12_candidate_8x.png`.
+Preview: `art/captures/walk_cycle_v3.gif`; before/after: `art/captures/walk_fix_before_after.png`; metrics: `art/captures/walk_metrics.json`.
