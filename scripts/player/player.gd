@@ -44,6 +44,18 @@ func _ready() -> void:
 	_build_animations()
 	sprite.play("idle")
 	hurtbox.area_entered.connect(_on_hurtbox_area_entered)
+	_debug_log_walk_asset()
+
+
+func _debug_log_walk_asset() -> void:
+	if not OS.is_debug_build():
+		return
+	var walk := ResourceLoader.load("res://assets/sprites/player_walk.png") as Texture2D
+	if walk == null:
+		print("WALK ASSET missing")
+		return
+	var image := walk.get_image()
+	print("WALK ASSET ", walk.resource_path, " ", image.get_size(), " hash=", hash(image.get_data()))
 
 
 func _physics_process(delta: float) -> void:
@@ -170,6 +182,19 @@ func _on_hurtbox_area_entered(area: Area2D) -> void:
 
 
 # --- public API used by pickups, enemies, blocks and the level ---------------
+
+func reset_for_spawn() -> void:
+	state = State.NORMAL
+	velocity = Vector2.ZERO
+	_death_timer = 0.0
+	_death_emitted = false
+	_hurt_timer = 0.0
+	_invincible_timer = 0.0
+	_coyote = 0.0
+	_jump_buffer = 0.0
+	sprite.modulate = Color(1, 1, 1, 1)
+	sprite.play("idle")
+
 
 func bounce(strength: float = 820.0) -> void:
 	velocity.y = -strength
