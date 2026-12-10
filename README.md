@@ -4,7 +4,7 @@
 
 ![Level 1](art/captures/capture_l1_start.png)
 
-![行走循环](art/captures/walk_cycle_v3.gif)
+![行走循环](art/captures/walk_cycle_v4.gif)
 
 | | |
 |---|---|
@@ -87,11 +87,11 @@ main_menu / level / win_screen / game_over
 
 - `tools/comfy_gen.py`：向本地 `http://127.0.0.1:8188` 提交 workflow、轮询、下载 PNG。
 - `tools/process_art.py`：品红抠图、去地面阴影、裁剪/居中/底部对齐、统一画布、拼合 4 帧走路条与 128×128 地形图集，并写 `assets/sprites/manifest.json`。
-- `tools/build_walk_from_flux.py`：最终行走循环构建器（4 个 FLUX.2 参考姿态 + idle 头部锁定 + 近臂补齐）；`tools/build_walk_puppet.py` 为通用工具函数。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
+- `tools/build_walk_rig.py`：最终行走循环构建器（两个完整上半身 + 四相位腿部 + idle 头部锁定）；`tools/build_walk_puppet.py` 为通用工具函数。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
 - 风格提示词、精确尺寸和验收标准见 `ART_SPEC.md`；生成原图在 `art/raw/`，处理结果在 `assets/sprites/`、`assets/tiles/`、`assets/sprites/title_bg.png`。
 - 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 256×112（4×64×112）；敌人、金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
 
-**行走循环修正（2026-12）**：初版 `player_walk.png` 的 4 帧存在朝向交替（后两帧朝左）、同一步伐重复和手臂不动的问题。现由 `tools/build_walk_from_flux.py` 从 4 个干净的 FLUX.2 参考姿态（`walk_nearback_ref`、`walkpose_b/f/h`）构建：统一朝右、idle 头部逐帧锁定、四相位交替、近臂补齐；每帧 64×112，12fps。`tools/verify_walk.py --four-phase` 和 `tests/walk_anim_test.tscn` 会检查头部锁定、脚底对齐、四相位差异、摆臂幅度与 AtlasTexture 契约。预览见 `art/captures/walk_cycle_v4.gif`，前后对比见 `art/captures/walk_fix_before_after.png`。
+**行走循环修正（2026-12）**：初版 `player_walk.png` 的 4 帧存在朝向交替（后两帧朝左）、同一步伐重复和手臂不动的问题。现由 `tools/build_walk_rig.py` 从 4 个干净的 FLUX.2 参考姿态（`walk_nearback_ref`、`walkpose_b/f/h`）构建：上半身固定为两个完整姿态（带各自手臂，避免手臂脱节），下半身四相位从腰部锚定到同一骨盆中心 x=32，idle 头部逐帧锁定；每帧 64×112，12fps。`tools/verify_walk.py --four-phase` 和 `tests/walk_anim_test.tscn` 会检查头部锁定、脚底对齐、四相位差异、摆臂幅度与 AtlasTexture 契约；`tests/respawn_test.tscn` 额外验证每条命/每个检查点复活都落在地面。预览见 `art/captures/walk_cycle_v4.gif`，前后对比见 `art/captures/walk_fix_before_after.png`。
 
 > ComfyUI 里同时安装了 SDXL + ControlNet Union (OpenPose) + IPAdapter Plus，脚本为 `tools/controlnet_walk.py` / `tools/controlnet_walk_ipa.py`。ControlNet 能控制跨步位置，但当前模型规模下服装/背包/鞋尖仍不稳定，所以成品使用上面的 FLUX 参考姿态；ControlNet 管线保留为可选实验。
 
@@ -113,6 +113,9 @@ godot --headless --path . tests/smoke_test.tscn        # 移动/跳跃/金币/�
 godot --headless --path . tests/pause_test.tscn        # 暂停覆盖层开/关
 godot --headless --path . tests/death_flow_test.tscn   # 死亡扣命/Game Over/重开/通关
 godot --headless --path . tests/enemy_test.tscn        # 敌人踩踏判定
+godot --headless --path . tests/item_test.tscn         # 金币/蘑菇/顶砖/破砖
+godot --headless --path . tests/walk_anim_test.tscn    # 行走 4 帧/头锁/地面线
+godot --headless --path . tests/respawn_test.tscn      # 每条命/检查点复活落在地面
 godot --headless --path . tests/walk_anim_test.tscn    # 行走图 4 帧/头锁/地面线/动画帧数
 python3 tools/verify_walk.py --four-phase              # 行走图 4×64×112 四相位指标验收
 godot --headless --path . tests/item_test.tscn         # 蘑菇/砖块/受伤缩小/得分
@@ -120,6 +123,20 @@ godot --headless --path . tests/item_test.tscn         # 蘑菇/砖块/受伤缩
 godot --path . scenes/debug/capture.tscn -- 1
 godot --path . scenes/debug/capture.tscn -- 2
 godot --path . scenes/debug/ui_capture.tscn
+```
+
+## 构建与版本校验
+
+```bash
+godot --headless --path . --export-release "macOS" build/SuperMarioPixelAdventure.zip
+open build/SuperMarioPixelAdventure.zip
+```
+
+导出的 app 可用 `--asset-check` 打印包内行走图哈希；editor 与导出包应一致，避免运行到旧的 `.pck`：
+
+```bash
+"Super Mario- Pixel Adventure.app/Contents/MacOS/Super Mario- Pixel Adventure" --headless --asset-check
+# ASSET_CHECK walk (256, 112) hash=2972931372
 ```
 
 ## 目录

@@ -28,6 +28,7 @@ var run_active := false
 
 func _ready() -> void:
 	_load_high_score()
+	_asset_check()
 
 
 func start_new_game() -> void:
@@ -115,6 +116,19 @@ func quit_to_menu() -> void:
 func level_name(index: int = -1) -> String:
 	var i := index if index >= 0 else level_index
 	return "1-%d" % i
+
+
+func _asset_check() -> void:
+	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	if not "--asset-check" in args:
+		return
+	var walk := load("res://assets/sprites/player_walk.png") as Texture2D
+	if walk == null:
+		print("ASSET_CHECK walk missing")
+	else:
+		var img := walk.get_image()
+		print("ASSET_CHECK walk ", img.get_size(), " hash=", hash(img.get_data()))
+	get_tree().quit()
 
 
 func _load_high_score() -> void:

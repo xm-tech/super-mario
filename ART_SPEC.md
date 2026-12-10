@@ -114,16 +114,15 @@ Notes:
 
 ## Walk cycle rebuild (2026-12)
 
-The original AI sheet (`player_walk.png`, 4×64×112) alternated facing direction between frames, repeated one stride and kept the arms static, which made the head spin and the legs never alternate in-game. The shipped sheet is built by `tools/build_walk_from_flux.py` from four clean FLUX.2 reference-edit poses:
+The original AI sheet (`player_walk.png`, 4×64×112) alternated facing direction between frames, repeated one stride and kept the arms static, which made the head spin and the legs never alternate in-game. A first head-lock fix still let each pose drift at the waist, which showed as a detached upper/lower body. The shipped sheet is built by `tools/build_walk_rig.py`:
 
-- poses: `art/raw/walk_nearback_ref.png` (contact), `walkpose_b_raw.png` (passing), `walkpose_f_raw.png` (opposite contact), `walkpose_h_raw.png` (passing). `walkpose_f_raw` was generated after the "near arm back" reference edit and is the only clean source with a genuine opposite stride.
-- `build_walk_puppet.fit()` keys the magenta background, keeps the largest component, crops, fits to 60×110 and bottom-aligns into 64×112.
-- the **44px head band is taken from `assets/sprites/player_idle.png`** and stamped byte-for-byte onto every frame, so idle→walk does not change face, hat, head angle or size.
-- the passing frame loses its near arm in the source render; `graft_near_arm()` copies the near arm from the opposite contact frame so the arm is present in the cycle.
-- four distinct phases are emitted (contact, passing, opposite contact, passing), not A/B/A/B.
-- `tools/verify_walk.py --four-phase` asserts: 4×64×112, head band identical, ground line, all four phases distinct, glove swing ≥6 px, boot silhouette shift, leg pixel mass.
-- `tests/walk_anim_test.tscn` asserts the same contract at runtime (source PNG head band, top/ground rows, animation frame count and speed).
+- four clean FLUX.2 reference-edit poses: `art/raw/walk_nearback_ref.png` (contact), `walkpose_b_raw.png` (passing), `walkpose_f_raw.png` (opposite contact), `walkpose_h_raw.png` (passing);
+- **two complete upper bodies** (nearback and pose_f) cropped at y=90, each keeping its own attached arms, then the idle 44px head band stamped byte-for-byte; uppers alternate A/B so the arms visibly swing without a pasted-on arm;
+- **four leg phases** cropped at the crotch (y=84), each pelvis (blue pixel centroid) aligned to x=32, so legs emerge from one common waist instead of a flat seam;
+- frames alternate upper A/B and legs A/B/C/D; every frame is 64×112 and the sheet plays at 12fps;
+- `tools/verify_walk.py --four-phase` asserts: 4×64×112, identical head band, ground line, all four phases distinct, glove swing ≥6 px, boot silhouette shift, leg pixel mass;
+- `tests/walk_anim_test.tscn` asserts the same contract at runtime; `tests/respawn_test.tscn` verifies every life/checkpoint respawn lands on solid ground.
 
-ControlNet experiment: SDXL base + `controlnet_union_sdxl` (openpose) + IPAdapter Plus (ViT-H) is installed and wired in `tools/controlnet_walk_ipa.py`, with parametrised OpenPose skeletons from `tools/make_openpose_poses.py`. It can control stride position, but at this model scale it produced inconsistent clothing, a backpack artifact and occasional backward boots; the shipped animation therefore uses the FLUX reference poses above. The ControlNet pipeline is kept as an optional experiment, not as the production asset path.
+ControlNet experiment: SDXL base + `controlnet_union_sdxl` (openpose) + IPAdapter Plus (ViT-H) is installed and wired in `tools/controlnet_walk_ipa.py`, with parametrised OpenPose skeletons from `tools/make_openpose_poses.py`. It controls stride position, but at this model scale it produced inconsistent clothing, a backpack artifact and occasional backward boots; the shipped animation therefore uses the FLUX reference poses above. The ControlNet pipeline is kept as an optional experiment, not as the production asset path.
 
 Preview: `art/captures/walk_cycle_v4.gif`; before/after: `art/captures/walk_fix_before_after.png`; in-game contact: `art/captures/walk_seq/contact_in_game_big.png`; metrics: `art/captures/walk_metrics.json`.
