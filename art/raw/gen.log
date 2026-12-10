@@ -1,0 +1,54 @@
+[gen] player_walk -> player_walk_raw.png 1024x512 steps=14 seed=1234
+[ok]  player_walk saved /Users/maxiongmiao/game-dev/super-mario/art/raw/player_walk_raw.png (132s) seed=1234
+[gen] player_idle -> player_idle_raw.png 1024x1024 steps=8 seed=1234
+[ok]  player_idle saved /Users/maxiongmiao/game-dev/super-mario/art/raw/player_idle_raw.png (104s) seed=1234
+[gen] player_jump -> player_jump_raw.png 1024x1024 steps=8 seed=1234
+[ok]  player_jump saved /Users/maxiongmiao/game-dev/super-mario/art/raw/player_jump_raw.png (104s) seed=1234
+[gen] player_hurt -> player_hurt_raw.png 1024x1024 steps=8 seed=1234
+[ok]  player_hurt saved /Users/maxiongmiao/game-dev/super-mario/art/raw/player_hurt_raw.png (104s) seed=1234
+[gen] goomba -> goomba_raw.png 1024x1024 steps=10 seed=1234
+[ok]  goomba saved /Users/maxiongmiao/game-dev/super-mario/art/raw/goomba_raw.png (132s) seed=1234
+[gen] koopa -> koopa_raw.png 1024x1024 steps=10 seed=1234
+[ok]  koopa saved /Users/maxiongmiao/game-dev/super-mario/art/raw/koopa_raw.png (128s) seed=1234
+[gen] coin -> coin_raw.png 512x512 steps=8 seed=1234
+[ok]  coin saved /Users/maxiongmiao/game-dev/super-mario/art/raw/coin_raw.png (32s) seed=1234
+[gen] mushroom -> mushroom_raw.png 512x512 steps=8 seed=1234
+[ok]  mushroom saved /Users/maxiongmiao/game-dev/super-mario/art/raw/mushroom_raw.png (32s) seed=1234
+[gen] block_question -> question_block_raw.png 512x512 steps=8 seed=1234
+[ok]  block_question saved /Users/maxiongmiao/game-dev/super-mario/art/raw/question_block_raw.png (32s) seed=1234
+[gen] block_brick -> brick_block_raw.png 512x512 steps=8 seed=1234
+[ok]  block_brick saved /Users/maxiongmiao/game-dev/super-mario/art/raw/brick_block_raw.png (32s) seed=1234
+[gen] block_used -> used_block_raw.png 512x512 steps=8 seed=1234
+[ok]  block_used saved /Users/maxiongmiao/game-dev/super-mario/art/raw/used_block_raw.png (30s) seed=1234
+[gen] pipe -> pipe_raw.png 1024x1024 steps=10 seed=1234
+[ok]  pipe saved /Users/maxiongmiao/game-dev/super-mario/art/raw/pipe_raw.png (124s) seed=1234
+[gen] flag -> flag_raw.png 512x512 steps=8 seed=1234
+[ok]  flag saved /Users/maxiongmiao/game-dev/super-mario/art/raw/flag_raw.png (32s) seed=1234
+[gen] castle -> castle_raw.png 1024x1024 steps=12 seed=1234
+[ok]  castle saved /Users/maxiongmiao/game-dev/super-mario/art/raw/castle_raw.png (154s) seed=1234
+[gen] cloud -> cloud_raw.png 512x512 steps=8 seed=1234
+[ok]  cloud saved /Users/maxiongmiao/game-dev/super-mario/art/raw/cloud_raw.png (32s) seed=1234
+[gen] hill -> hill_raw.png 1024x512 steps=10 seed=1234
+[ok]  hill saved /Users/maxiongmiao/game-dev/super-mario/art/raw/hill_raw.png (66s) seed=1234
+[gen] bush -> bush_raw.png 512x512 steps=8 seed=1234
+[ok]  bush saved /Users/maxiongmiao/game-dev/super-mario/art/raw/bush_raw.png (32s) seed=1234
+[gen] tile_grass -> tile_grass_raw.png 512x512 steps=8 seed=1234
+[ok]  tile_grass saved /Users/maxiongmiao/game-dev/super-mario/art/raw/tile_grass_raw.png (32s) seed=1234
+[gen] tile_dirt -> tile_dirt_raw.png 512x512 steps=8 seed=1234
+[ok]  tile_dirt saved /Users/maxiongmiao/game-dev/super-mario/art/raw/tile_dirt_raw.png (32s) seed=1234
+[gen] tile_brick -> tile_brick_raw.png 512x512 steps=8 seed=1234
+[ok]  tile_brick saved /Users/maxiongmiao/game-dev/super-mario/art/raw/tile_brick_raw.png (32s) seed=1234
+[gen] tile_stone -> tile_stone_raw.png 512x512 steps=8 seed=1234
+[ok]  tile_stone saved /Users/maxiongmiao/game-dev/super-mario/art/raw/tile_stone_raw.png (32s) seed=1234
+[gen] title_bg -> title_bg_raw.png 1280x720 steps=16 seed=1234
+[ok]  title_bg saved /Users/maxiongmiao/game-dev/super-mario/art/raw/title_bg_raw.png (179s) seed=1234
+[done] generation pass complete
+[gen] player_hurt -> player_hurt_raw.png 1024x1024 steps=8 seed=1235
+[ok]  player_hurt saved /Users/maxiongmiao/game-dev/super-mario/art/raw/player_hurt_raw.png (106s) seed=1235
+[done] generation pass complete
+[gen] koopa -> koopa_raw.png 1024x1024 steps=10 seed=1235
+[ok]  koopa saved /Users/maxiongmiao/game-dev/super-mario/art/raw/koopa_raw.png (132s) seed=1235
+[done] generation pass complete
+[gen] player_hurt -> player_hurt_raw.png 1024x1024 steps=8 seed=1237
+[ok]  player_hurt saved /Users/maxiongmiao/game-dev/super-mario/art/raw/player_hurt_raw.png (106s) seed=1237
+[done] generation pass complete

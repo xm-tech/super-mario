@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/coin.gd" id="1_coin"]
+[ext_resource type="Texture2D" path="res://assets/sprites/coin.png" id="2_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_coin"]
+size = Vector2(40, 56)
+
+[node name="Coin" type="Area2D" groups=["coins"]]
+collision_layer = 8
+collision_mask = 2
+monitoring = true
+monitorable = false
+script = ExtResource("1_coin")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+position = Vector2(0, -32)
+texture = ExtResource("2_tex")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -32)
+shape = SubResource("RectangleShape2D_coin")

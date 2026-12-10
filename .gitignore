@@ -1,0 +1,21 @@
+# Godot 4 editor cache / local HOME override used for headless runs
+.godot/
+.home/
+
+# Export output (regenerate with export_presets.cfg)
+build/
+*.zip
+*.app
+*.dmg
+
+# Import metadata is not needed for documentation-only art sources
+art/**/*.import
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS
+.DS_Store
+*.tmp

@@ -1,0 +1,28 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/checkpoint.gd" id="1_check"]
+[ext_resource type="Texture2D" path="res://assets/sprites/flag.png" id="2_flag"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_check"]
+size = Vector2(60, 190)
+
+[node name="Checkpoint" type="Area2D" groups=["checkpoints"]]
+collision_layer = 16
+collision_mask = 2
+monitoring = true
+monitorable = false
+script = ExtResource("1_check")
+
+[node name="Pole" type="Line2D" parent="."]
+points = PackedVector2Array(0, 0, 0, -176)
+width = 7.0
+default_color = Color(0.8, 0.82, 0.9, 1)
+
+[node name="Flag" type="Sprite2D" parent="."]
+position = Vector2(28, -176)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("2_flag")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -95)
+shape = SubResource("RectangleShape2D_check")

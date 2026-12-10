@@ -1,0 +1,5 @@
+{"pose": "c1", "seed": 201, "path": "/Users/maxiongmiao/game-dev/super-mario/art/raw/walkcontact_c1_raw.png"}
+{"pose": "c2", "seed": 202, "path": "/Users/maxiongmiao/game-dev/super-mario/art/raw/walkcontact_c2_raw.png"}
+{"pose": "c3", "seed": 203, "path": "/Users/maxiongmiao/game-dev/super-mario/art/raw/walkcontact_c3_raw.png"}
+{"pose": "c4", "seed": 204, "path": "/Users/maxiongmiao/game-dev/super-mario/art/raw/walkcontact_c4_raw.png"}
+CONTACTS DONE

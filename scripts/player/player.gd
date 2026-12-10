@@ -1,0 +1,294 @@
+class_name Player
+extends CharacterBody2D
+## Mario-style platformer hero. Origin is at the feet.
+
+signal died
+signal jumped
+
+enum State { NORMAL, HURT, DEAD, WIN }
+
+const WALK_SPEED := 330.0
+const RUN_SPEED := 520.0
+const GROUND_ACCEL := 2600.0
+const AIR_ACCEL := 1800.0
+const FRICTION := 3200.0
+const JUMP_VELOCITY := -1280.0
+const JUMP_CUT := -420.0
+const GRAVITY := 3400.0
+const MAX_FALL := 1500.0
+const COYOTE_TIME := 0.1
+const JUMP_BUFFER := 0.12
+const HURT_TIME := 0.35
+const INVINCIBLE_TIME := 1.8
+const DEATH_DELAY := 1.6
+const BIG_SCALE := 1.34
+
+var state: State = State.NORMAL
+var is_big := false
+var facing := 1
+
+var _coyote := 0.0
+var _jump_buffer := 0.0
+var _hurt_timer := 0.0
+var _invincible_timer := 0.0
+var _death_timer := 0.0
+var _death_emitted := false
+
+@onready var sprite: AnimatedSprite2D = $Sprite
+@onready var body_shape: CollisionShape2D = $CollisionShape2D
+@onready var hurtbox: Area2D = $Hurtbox
+
+
+func _ready() -> void:
+	add_to_group("player")
+	_build_animations()
+	sprite.play("idle")
+	hurtbox.area_entered.connect(_on_hurtbox_area_entered)
+
+
+func _physics_process(delta: float) -> void:
+	if state == State.DEAD:
+		_physics_dead(delta)
+		return
+	if state == State.WIN:
+		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
+		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
+		move_and_slide()
+		_play_anim("idle")
+		return
+
+	var input_dir := Input.get_axis("move_left", "move_right")
+
+	if state == State.HURT:
+		_hurt_timer -= delta
+		if _hurt_timer <= 0.0:
+			state = State.NORMAL
+	else:
+		_apply_horizontal(input_dir, delta)
+		_handle_jump(delta)
+
+	velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
+
+	if is_on_floor():
+		_coyote = COYOTE_TIME
+	else:
+		_coyote = maxf(0.0, _coyote - delta)
+	_jump_buffer = maxf(0.0, _jump_buffer - delta)
+
+	var was_on_floor := is_on_floor()
+	move_and_slide()
+	if not was_on_floor and is_on_floor():
+		_invincible_timer = maxf(_invincible_timer, 0.0)
+
+	_handle_head_bumps()
+	_update_animation(input_dir)
+	_update_invincibility(delta)
+
+
+func _apply_horizontal(input_dir: float, delta: float) -> void:
+	var running := Input.is_action_pressed("run")
+	var target_speed := (RUN_SPEED if running else WALK_SPEED) * input_dir
+	var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
+	if absf(input_dir) > 0.01:
+		velocity.x = move_toward(velocity.x, target_speed, accel * delta)
+		facing = 1 if input_dir > 0.0 else -1
+		sprite.flip_h = facing < 0
+	else:
+		var decel := FRICTION if is_on_floor() else AIR_ACCEL * 0.6
+		velocity.x = move_toward(velocity.x, 0.0, decel * delta)
+
+
+func _handle_jump(delta: float) -> void:
+	if Input.is_action_just_pressed("jump"):
+		_jump_buffer = JUMP_BUFFER
+	if _jump_buffer > 0.0 and _coyote > 0.0:
+		velocity.y = JUMP_VELOCITY
+		_jump_buffer = 0.0
+		_coyote = 0.0
+		AudioManager.play_sfx("jump", randf_range(0.95, 1.06))
+		jumped.emit()
+	if Input.is_action_just_released("jump") and velocity.y < JUMP_CUT:
+		velocity.y = JUMP_CUT
+
+
+func _handle_head_bumps() -> void:
+	for i in get_slide_collision_count():
+		var collision := get_slide_collision(i)
+		if collision == null:
+			continue
+		if collision.get_normal().y > 0.55:
+			var collider := collision.get_collider()
+			if collider != null and collider.has_method("hit_from_below"):
+				collider.hit_from_below(self)
+
+
+func _update_animation(input_dir: float) -> void:
+	if state == State.HURT:
+		_play_anim("hurt")
+		return
+	if not is_on_floor():
+		_play_anim("jump")
+	elif absf(velocity.x) > 25.0:
+		_play_anim("walk")
+		sprite.speed_scale = clampf(absf(velocity.x) / WALK_SPEED, 0.8, 1.9)
+	else:
+		_play_anim("idle")
+		if absf(input_dir) < 0.01:
+			sprite.speed_scale = 1.0
+
+
+func _play_anim(name: String) -> void:
+	if sprite.animation != name and sprite.sprite_frames != null and sprite.sprite_frames.has_animation(name):
+		sprite.play(name)
+
+
+func _update_invincibility(delta: float) -> void:
+	if _invincible_timer <= 0.0:
+		return
+	_invincible_timer -= delta
+	if _invincible_timer <= 0.0:
+		sprite.modulate.a = 1.0
+	else:
+		sprite.modulate.a = 0.35 if fmod(_invincible_timer, 0.16) < 0.08 else 1.0
+
+
+func _physics_dead(delta: float) -> void:
+	_death_timer += delta
+	velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
+	global_position += velocity * delta
+	if _death_timer >= DEATH_DELAY and not _death_emitted:
+		_death_emitted = true
+		died.emit()
+
+
+func _on_hurtbox_area_entered(area: Area2D) -> void:
+	if state == State.DEAD or state == State.WIN:
+		return
+	var source := area.get_parent()
+	if source != null and source.has_method("player_contact"):
+		source.player_contact(self)
+
+
+# --- public API used by pickups, enemies, blocks and the level ---------------
+
+func bounce(strength: float = 820.0) -> void:
+	velocity.y = -strength
+	_coyote = 0.0
+
+
+func grow() -> void:
+	AudioManager.play_sfx("powerup")
+	if is_big:
+		return
+	GameState.add_score(1000)
+	is_big = true
+	_resize_for_form()
+	_invincible_timer = 1.2
+	_level_up_effect()
+
+
+func shrink() -> void:
+	if not is_big:
+		return
+	is_big = false
+	_resize_for_form()
+	_invincible_timer = INVINCIBLE_TIME
+	AudioManager.play_sfx("powerdown")
+
+
+func hurt(from_position: Vector2) -> void:
+	if state == State.DEAD or state == State.WIN or _invincible_timer > 0.0:
+		return
+	var direction := signf(global_position.x - from_position.x)
+	if direction == 0.0:
+		direction = 1.0
+	if is_big:
+		shrink()
+		state = State.HURT
+		_hurt_timer = HURT_TIME
+		velocity = Vector2(direction * 320.0, -620.0)
+		AudioManager.play_sfx("bump")
+	else:
+		die()
+
+
+func die() -> void:
+	if state == State.DEAD:
+		return
+	state = State.DEAD
+	_death_timer = 0.0
+	_death_emitted = false
+	hurtbox.set_deferred("monitoring", false)
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector2(0.0, -980.0)
+	sprite.modulate.a = 1.0
+	sprite.speed_scale = 1.0
+	_play_anim("hurt")
+	AudioManager.play_sfx("death")
+
+
+func freeze_for_win() -> void:
+	state = State.WIN
+	velocity.x = 0.0
+	_play_anim("idle")
+
+
+func _resize_for_form() -> void:
+	var height := 148.0 if is_big else 100.0
+	var rect := body_shape.shape as RectangleShape2D
+	if rect != null:
+		rect.size = Vector2(40.0, height)
+	body_shape.position = Vector2(0.0, -height * 0.5)
+	var hurt_shape := hurtbox.get_child(0) as CollisionShape2D
+	if hurt_shape != null:
+		var hurt_rect := hurt_shape.shape as RectangleShape2D
+		if hurt_rect != null:
+			hurt_rect.size = Vector2(44.0, height + 4.0)
+		hurt_shape.position = Vector2(0.0, -height * 0.5)
+	var scale_factor := BIG_SCALE if is_big else 1.0
+	var tween := create_tween()
+	tween.tween_property(sprite, "scale", Vector2(scale_factor, scale_factor), 0.12)
+	sprite.position.y = -56.0 * scale_factor
+
+
+func _level_up_effect() -> void:
+	var tween := create_tween()
+	tween.tween_property(sprite, "modulate", Color(1.6, 1.6, 0.7, 1.0), 0.08)
+	tween.tween_property(sprite, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.18)
+
+
+func _build_animations() -> void:
+	var frames := SpriteFrames.new()
+	if frames.has_animation("default"):
+		frames.remove_animation("default")
+	_add_single(frames, "idle", "res://assets/sprites/player_idle.png")
+	_add_single(frames, "jump", "res://assets/sprites/player_jump.png")
+	_add_single(frames, "hurt", "res://assets/sprites/player_hurt.png")
+	var walk_path := "res://assets/sprites/player_walk.png"
+	if ResourceLoader.exists(walk_path):
+		var sheet := load(walk_path) as Texture2D
+		if sheet != null:
+			frames.add_animation("walk")
+			frames.set_animation_speed("walk", 12.0)
+			frames.set_animation_loop("walk", true)
+			var frame_height := sheet.get_height()
+			var frame_width := sheet.get_width() / 4
+			for i in 4:
+				var atlas := AtlasTexture.new()
+				atlas.atlas = sheet
+				atlas.region = Rect2(i * frame_width, 0, frame_width, frame_height)
+				frames.add_frame("walk", atlas)
+	sprite.sprite_frames = frames
+
+
+func _add_single(frames: SpriteFrames, anim: String, path: String) -> void:
+	if not ResourceLoader.exists(path):
+		return
+	var texture := load(path) as Texture2D
+	if texture == null:
+		return
+	frames.add_animation(anim)
+	frames.set_animation_loop(anim, false)
+	frames.set_animation_speed(anim, 10.0)
+	frames.add_frame(anim, texture)

@@ -1,0 +1,565 @@
+{
+  "generated_at": "2026-12-10T06:07:09.903832+00:00",
+  "items": [
+    {
+      "id": "player_walk",
+      "mode": "strip",
+      "target_size": [
+        256,
+        112
+      ],
+      "raw_size": [
+        1024,
+        512
+      ],
+      "components": 4,
+      "components_kept": 4,
+      "components_dropped": 0,
+      "frame_split": "gaps",
+      "frame_runs_px": [
+        [
+          0,
+          179
+        ],
+        [
+          267,
+          441
+        ],
+        [
+          513,
+          695
+        ],
+        [
+          763,
+          943
+        ]
+      ],
+      "frame_scale": 0.3709,
+      "frame_scale_mode": "height",
+      "frame_content": [
+        [
+          179,
+          302
+        ],
+        [
+          174,
+          302
+        ],
+        [
+          182,
+          302
+        ],
+        [
+          180,
+          302
+        ]
+      ],
+      "frame_x_squeeze": [
+        0.97,
+        0.985,
+        0.955,
+        0.955
+      ],
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.5338,
+      "frame_iou": [
+        0.8954,
+        0.8169,
+        0.9689
+      ],
+      "path": "assets/sprites/player_walk.png",
+      "bytes": 37538
+    },
+    {
+      "id": "player_idle",
+      "mode": "sprite",
+      "target_size": [
+        64,
+        112
+      ],
+      "raw_size": [
+        1024,
+        1024
+      ],
+      "components": 3,
+      "components_kept": 1,
+      "components_dropped": 2,
+      "trim_size": [
+        346,
+        803
+      ],
+      "scale": 0.1395,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.5339,
+      "path": "assets/sprites/player_idle.png",
+      "bytes": 9418
+    },
+    {
+      "id": "player_jump",
+      "mode": "sprite",
+      "target_size": [
+        64,
+        112
+      ],
+      "raw_size": [
+        1024,
+        1024
+      ],
+      "components": 2,
+      "components_kept": 1,
+      "components_dropped": 1,
+      "trim_size": [
+        427,
+        681
+      ],
+      "scale": 0.1499,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.5691,
+      "path": "assets/sprites/player_jump.png",
+      "bytes": 10923
+    },
+    {
+      "id": "player_hurt",
+      "mode": "sprite",
+      "target_size": [
+        64,
+        112
+      ],
+      "raw_size": [
+        1024,
+        1024
+      ],
+      "components": 6,
+      "components_kept": 1,
+      "components_dropped": 5,
+      "trim_size": [
+        508,
+        642
+      ],
+      "scale": 0.126,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.3965,
+      "path": "assets/sprites/player_hurt.png",
+      "bytes": 8165
+    },
+    {
+      "id": "goomba",
+      "mode": "sprite",
+      "target_size": [
+        96,
+        96
+      ],
+      "raw_size": [
+        1024,
+        1024
+      ],
+      "components": 3,
+      "components_kept": 1,
+      "components_dropped": 2,
+      "trim_size": [
+        461,
+        569
+      ],
+      "scale": 0.1687,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.5362,
+      "path": "assets/sprites/goomba.png",
+      "bytes": 9939
+    },
+    {
+      "id": "koopa",
+      "mode": "sprite",
+      "target_size": [
+        96,
+        128
+      ],
+      "raw_size": [
+        1024,
+        1024
+      ],
+      "components": 1,
+      "components_kept": 1,
+      "components_dropped": 0,
+      "trim_size": [
+        352,
+        588
+      ],
+      "scale": 0.2177,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.5068,
+      "path": "assets/sprites/koopa.png",
+      "bytes": 12727
+    },
+    {
+      "id": "coin",
+      "mode": "sprite",
+      "target_size": [
+        48,
+        64
+      ],
+      "raw_size": [
+        512,
+        512
+      ],
+      "components": 3,
+      "components_kept": 1,
+      "components_dropped": 2,
+      "trim_size": [
+        249,
+        251
+      ],
+      "scale": 0.1928,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.6061,
+      "path": "assets/sprites/coin.png",
+      "bytes": 4940
+    },
+    {
+      "id": "mushroom",
+      "mode": "sprite",
+      "target_size": [
+        64,
+        64
+      ],
+      "raw_size": [
+        512,
+        512
+      ],
+      "components": 2,
+      "components_kept": 1,
+      "components_dropped": 1,
+      "trim_size": [
+        303,
+        279
+      ],
+      "scale": 0.2112,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.6365,
+      "path": "assets/sprites/mushroom.png",
+      "bytes": 5701
+    },
+    {
+      "id": "block_question",
+      "mode": "sprite",
+      "target_size": [
+        64,
+        64
+      ],
+      "raw_size": [
+        512,
+        512
+      ],
+      "components": 2,
+      "components_kept": 1,
+      "components_dropped": 1,
+      "trim_size": [
+        233,
+        225
+      ],
+      "scale": 0.2747,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.959,
+      "path": "assets/sprites/block_question.png",
+      "bytes": 4618
+    },
+    {
+      "id": "block_brick",
+      "mode": "sprite",
+      "target_size": [
+        64,
+        64
+      ],
+      "raw_size": [
+        512,
+        512
+      ],
+      "components": 3,
+      "components_kept": 1,
+      "components_dropped": 2,
+      "trim_size": [
+        245,
+        223
+      ],
+      "scale": 0.2612,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.9026,
+      "path": "assets/sprites/block_brick.png",
+      "bytes": 3576
+    },
+    {
+      "id": "block_used",
+      "mode": "sprite",
+      "target_size": [
+        64,
+        64
+      ],
+      "raw_size": [
+        512,
+        512
+      ],
+      "components": 2,
+      "components_kept": 1,
+      "components_dropped": 1,
+      "trim_size": [
+        237,
+        230
+      ],
+      "scale": 0.27,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.96,
+      "path": "assets/sprites/block_used.png",
+      "bytes": 3064
+    },
+    {
+      "id": "pipe",
+      "mode": "sprite",
+      "target_size": [
+        128,
+        192
+      ],
+      "raw_size": [
+        1024,
+        1024
+      ],
+      "components": 2,
+      "components_kept": 1,
+      "components_dropped": 1,
+      "trim_size": [
+        296,
+        798
+      ],
+      "scale": 0.2406,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.4232,
+      "path": "assets/sprites/pipe.png",
+      "bytes": 8140
+    },
+    {
+      "id": "flag",
+      "mode": "sprite",
+      "target_size": [
+        96,
+        72
+      ],
+      "raw_size": [
+        512,
+        512
+      ],
+      "components": 2,
+      "components_kept": 1,
+      "components_dropped": 1,
+      "trim_size": [
+        276,
+        328
+      ],
+      "scale": 0.2195,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.2863,
+      "path": "assets/sprites/flag.png",
+      "bytes": 4156
+    },
+    {
+      "id": "castle",
+      "mode": "sprite",
+      "target_size": [
+        384,
+        320
+      ],
+      "raw_size": [
+        1024,
+        1024
+      ],
+      "components": 2,
+      "components_kept": 1,
+      "components_dropped": 1,
+      "trim_size": [
+        650,
+        608
+      ],
+      "scale": 0.5263,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.6152,
+      "path": "assets/sprites/castle.png",
+      "bytes": 95427
+    },
+    {
+      "id": "cloud",
+      "mode": "sprite",
+      "target_size": [
+        256,
+        128
+      ],
+      "raw_size": [
+        512,
+        512
+      ],
+      "components": 3,
+      "components_kept": 1,
+      "components_dropped": 2,
+      "trim_size": [
+        383,
+        253
+      ],
+      "scale": 0.5059,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.5232,
+      "path": "assets/sprites/cloud.png",
+      "bytes": 22538
+    },
+    {
+      "id": "hill",
+      "mode": "sprite",
+      "target_size": [
+        512,
+        256
+      ],
+      "raw_size": [
+        1024,
+        512
+      ],
+      "components": 2,
+      "components_kept": 1,
+      "components_dropped": 1,
+      "trim_size": [
+        546,
+        140
+      ],
+      "scale": 0.9377,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.3743,
+      "path": "assets/sprites/hill.png",
+      "bytes": 32066
+    },
+    {
+      "id": "bush",
+      "mode": "sprite",
+      "target_size": [
+        256,
+        128
+      ],
+      "raw_size": [
+        512,
+        512
+      ],
+      "components": 2,
+      "components_kept": 1,
+      "components_dropped": 1,
+      "trim_size": [
+        279,
+        269
+      ],
+      "scale": 0.4758,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.3999,
+      "path": "assets/sprites/bush.png",
+      "bytes": 11634
+    },
+    {
+      "id": "atlas_terrain",
+      "mode": "atlas",
+      "target_size": [
+        128,
+        128
+      ],
+      "tiles": [
+        {
+          "raw_size": [
+            512,
+            512
+          ],
+          "components": 1,
+          "components_kept": 1,
+          "components_dropped": 0,
+          "trim_size": [
+            512,
+            512
+          ]
+        },
+        {
+          "raw_size": [
+            512,
+            512
+          ],
+          "components": 1,
+          "components_kept": 1,
+          "components_dropped": 0,
+          "trim_size": [
+            512,
+            512
+          ]
+        },
+        {
+          "raw_size": [
+            512,
+            512
+          ],
+          "components": 1,
+          "components_kept": 1,
+          "components_dropped": 0,
+          "trim_size": [
+            512,
+            512
+          ]
+        },
+        {
+          "raw_size": [
+            512,
+            512
+          ],
+          "components": 1,
+          "components_kept": 1,
+          "components_dropped": 0,
+          "trim_size": [
+            512,
+            512
+          ]
+        }
+      ],
+      "magenta_pixels": 0,
+      "alpha_coverage": 1.0,
+      "path": "assets/tiles/atlas_terrain.png",
+      "bytes": 31972
+    },
+    {
+      "id": "title_bg",
+      "mode": "scene",
+      "target_size": [
+        1920,
+        1080
+      ],
+      "raw_size": [
+        1280,
+        720
+      ],
+      "magenta_pixels": 0,
+      "alpha_coverage": 1.0,
+      "path": "assets/sprites/title_bg.png",
+      "bytes": 1079924
+    },
+    {
+      "id": "coin_popup",
+      "mode": "sprite",
+      "target_size": [
+        32,
+        48
+      ],
+      "raw_size": [
+        512,
+        512
+      ],
+      "components": 3,
+      "components_kept": 1,
+      "components_dropped": 2,
+      "trim_size": [
+        249,
+        251
+      ],
+      "scale": 0.1285,
+      "magenta_pixels": 0,
+      "alpha_coverage": 0.5469,
+      "path": "assets/sprites/coin_popup.png",
+      "bytes": 2489
+    }
+  ],
+  "failures": []
+}

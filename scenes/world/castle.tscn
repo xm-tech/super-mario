@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/castle.png" id="1_castle"]
+
+[node name="Castle" type="Sprite2D" groups=["decor"]]
+texture = ExtResource("1_castle")
+position = Vector2(0, -160)
+z_index = -2

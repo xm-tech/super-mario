@@ -1,0 +1,210 @@
+{
+  "generated_at": "2026-12-10T06:07:09.903832+00:00",
+  "items": [
+    {
+      "path": "assets/sprites/player_walk.png",
+      "size": [
+        256,
+        112
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black mustache, side view, full body, four-frame walk cycle sprite sheet, four evenly spaced full-body walking poses arranged in one horizontal row, all four frames facing right, legs mid-stride, game animation frames, clean separation between frames",
+      "seed": 1234,
+      "raw": "art/raw/player_walk_raw.png"
+    },
+    {
+      "path": "assets/sprites/player_idle.png",
+      "size": [
+        64,
+        112
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black mustache, side view, full body, standing idle relaxed pose, facing right, arms at sides, full body visible, feet at the bottom",
+      "seed": 1234,
+      "raw": "art/raw/player_idle_raw.png"
+    },
+    {
+      "path": "assets/sprites/player_jump.png",
+      "size": [
+        64,
+        112
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black mustache, side view, full body, jumping in the air with one fist raised up, legs tucked under body, facing right, excited expression, full body",
+      "seed": 1234,
+      "raw": "art/raw/player_jump_raw.png"
+    },
+    {
+      "path": "assets/sprites/player_hurt.png",
+      "size": [
+        64,
+        112
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black mustache, side view, full body, dizzy hurt expression, knocked backward, arms flailing, small stars around head, facing right, full body",
+      "seed": 1234,
+      "raw": "art/raw/player_hurt_raw.png"
+    },
+    {
+      "path": "assets/sprites/goomba.png",
+      "size": [
+        96,
+        96
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, brown mushroom-shaped grumpy walking enemy with angry eyebrows and small feet, side view, full body, no ground shadow, no floor",
+      "seed": 1234,
+      "raw": "art/raw/goomba_raw.png"
+    },
+    {
+      "path": "assets/sprites/koopa.png",
+      "size": [
+        96,
+        128
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, green turtle enemy with a yellow shell and red shoes, standing upright on two legs, tall posture, walking side view, full body, no ground shadow, no floor",
+      "seed": 1235,
+      "raw": "art/raw/koopa_raw.png"
+    },
+    {
+      "path": "assets/sprites/coin.png",
+      "size": [
+        48,
+        64
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, shiny gold coin with an embossed star emblem, front view, single coin, thick dark outline, no text",
+      "seed": 1234,
+      "raw": "art/raw/coin_raw.png"
+    },
+    {
+      "path": "assets/sprites/mushroom.png",
+      "size": [
+        64,
+        64
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, red mushroom power-up with white spots and cute eyes, front view, thick dark outline",
+      "seed": 1234,
+      "raw": "art/raw/mushroom_raw.png"
+    },
+    {
+      "path": "assets/sprites/block_question.png",
+      "size": [
+        64,
+        64
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, golden yellow question mark block, beveled cube, front view, game item block, thick dark outline",
+      "seed": 1234,
+      "raw": "art/raw/question_block_raw.png"
+    },
+    {
+      "path": "assets/sprites/block_brick.png",
+      "size": [
+        64,
+        64
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, orange-brown brick block, beveled edges, front view, game item block, thick dark outline",
+      "seed": 1234,
+      "raw": "art/raw/brick_block_raw.png"
+    },
+    {
+      "path": "assets/sprites/block_used.png",
+      "size": [
+        64,
+        64
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, dull brown empty used block, beveled edges, front view, game item block, thick dark outline",
+      "seed": 1234,
+      "raw": "art/raw/used_block_raw.png"
+    },
+    {
+      "path": "assets/sprites/pipe.png",
+      "size": [
+        128,
+        192
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, green warp pipe with a metallic rim, tall vertical pipe, full body, front view, thick dark outline",
+      "seed": 1234,
+      "raw": "art/raw/pipe_raw.png"
+    },
+    {
+      "path": "assets/sprites/flag.png",
+      "size": [
+        96,
+        72
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, red triangular pennant flag with a white circle emblem, game flag, front view, thick dark outline, no text",
+      "seed": 1234,
+      "raw": "art/raw/flag_raw.png"
+    },
+    {
+      "path": "assets/sprites/castle.png",
+      "size": [
+        384,
+        320
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, red-brick castle with a black doorway and battlements, front view, game level castle, thick dark outline",
+      "seed": 1234,
+      "raw": "art/raw/castle_raw.png"
+    },
+    {
+      "path": "assets/sprites/cloud.png",
+      "size": [
+        256,
+        128
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, fluffy white cartoon cloud, game background element, thick dark outline, front view",
+      "seed": 1234,
+      "raw": "art/raw/cloud_raw.png"
+    },
+    {
+      "path": "assets/sprites/hill.png",
+      "size": [
+        512,
+        256
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, rounded green hill with darker green spots, distant background element, wide, thick dark outline",
+      "seed": 1234,
+      "raw": "art/raw/hill_raw.png"
+    },
+    {
+      "path": "assets/sprites/bush.png",
+      "size": [
+        256,
+        128
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, round green bush, game background element, thick dark outline, front view",
+      "seed": 1234,
+      "raw": "art/raw/bush_raw.png"
+    },
+    {
+      "path": "assets/tiles/atlas_terrain.png",
+      "size": [
+        128,
+        128
+      ],
+      "source_prompt": "16-bit SNES pixel art game tile texture, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, flat top-light shading, square tile filling the entire frame edge to edge, no background, no text, no watermark, grass-topped ground tile texture, bright green grass on top and brown dirt below, blocky game tile || 16-bit SNES pixel art game tile texture, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, flat top-light shading, square tile filling the entire frame edge to edge, no background, no text, no watermark, brown dirt ground tile texture, small pebbles and darker patches, blocky game tile || 16-bit SNES pixel art game tile texture, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, flat top-light shading, square tile filling the entire frame edge to edge, no background, no text, no watermark, orange-brown brick wall tile texture, staggered brick pattern, blocky game tile || 16-bit SNES pixel art game tile texture, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, flat top-light shading, square tile filling the entire frame edge to edge, no background, no text, no watermark, grey stone block wall tile texture, chunky square stones with dark mortar lines, blocky game tile",
+      "seed": 1234,
+      "raw": [
+        "art/raw/tile_grass_raw.png",
+        "art/raw/tile_dirt_raw.png",
+        "art/raw/tile_brick_raw.png",
+        "art/raw/tile_stone_raw.png"
+      ]
+    },
+    {
+      "path": "assets/sprites/title_bg.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "source_prompt": "16-bit SNES pixel art game key art illustration, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, full-bleed scene background, no text, no watermark, cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black mustache, side view, full body, running across bright green rolling hills, blue sky with fluffy white clouds, a golden question mark block floating in the air, dynamic hero pose, cheerful colorful scene",
+      "seed": 1234,
+      "raw": "art/raw/title_bg_raw.png"
+    },
+    {
+      "path": "assets/sprites/coin_popup.png",
+      "size": [
+        32,
+        48
+      ],
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, shiny gold coin with an embossed star emblem, front view, single coin, thick dark outline, no text",
+      "seed": 1234,
+      "raw": "art/raw/coin_raw.png"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/effects/coin_popup.gd" id="1_popup"]
+[ext_resource type="Texture2D" path="res://assets/sprites/coin_popup.png" id="2_tex"]
+
+[node name="CoinPopup" type="Sprite2D"]
+texture = ExtResource("2_tex")
+script = ExtResource("1_popup")
