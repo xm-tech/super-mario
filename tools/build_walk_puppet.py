@@ -28,6 +28,7 @@ FRAMES = ("A", "B", "A", "B")
 
 def fit(path: str) -> Image.Image:
     im = Image.open(path).convert("RGBA")
+    im = key_flat_background(im)
     im = keep_main_components(key_magenta(im))
     im = im.crop(im.getbbox())
     im = im.resize((60, 110), Image.Resampling.LANCZOS)
@@ -72,6 +73,109 @@ def cleanup_lower(im: Image.Image) -> Image.Image:
     return Image.fromarray(arr)
 
 
+def key_flat_background(im: Image.Image, tol: float = 55.0) -> Image.Image:
+    """Remove a flat (possibly scanlined) studio background connected to the border."""
+    import numpy as np
+    from scipy import ndimage
+    a = np.asarray(im.convert("RGBA")).astype(np.int16)
+    rgb = a[..., :3]
+    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+    bg = np.median(border, axis=0)
+    dist = np.sqrt(((rgb - bg) ** 2).sum(axis=2))
+    # Remove every background-coloured pixel: this also clears enclosed gaps
+    # between the legs that a border flood fill would leave behind.
+    bgmask = dist < tol
+    a[..., 3] = np.where(bgmask, 0, a[..., 3])
+    a[bgmask] = 0
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def largest_component(im: Image.Image) -> Image.Image:
+    import numpy as np
+    from scipy import ndimage
+    a = np.asarray(im.convert("RGBA")).copy()
+    mask = a[..., 3] > 0
+    lab, n = ndimage.label(mask)
+    if n == 0:
+        return im
+    sizes = ndimage.sum(mask, lab, index=np.arange(1, n + 1))
+    keep = int(np.argmax(sizes)) + 1
+    a[lab != keep] = 0
+    return Image.fromarray(a)
+
+
+def fit_pose(path: str) -> Image.Image:
+    """Fit an independently generated pose without stretching its aspect ratio."""
+    im = Image.open(path).convert("RGBA")
+    im = key_flat_background(im)
+    im = key_magenta(im)
+    im = largest_component(im)
+    im = im.crop(im.getbbox())
+    # Height is the stable dimension (head-to-feet); clip a wide stride at the
+    # sides rather than shrinking the whole character.
+    scale = 110.0 / im.height
+    nw, nh = max(1, round(im.width * scale)), 110
+    im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+    if nw > W:
+        im = im.crop(((nw - W) // 2, 0, (nw + W) // 2, nh))
+    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    out.alpha_composite(im, ((W - im.width) // 2, H - nh))
+    return out
+
+
+def fix_boots(frame: Image.Image) -> Image.Image:
+    """Mirror each brown boot in place so toes point right (the generator often
+    paints the boot silhouette facing left)."""
+    import numpy as np
+    from scipy import ndimage
+    a = np.asarray(frame.convert("RGBA")).copy()
+    R, G, B = a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int)
+    brown = (R > 80) & (R < 190) & (G > 40) & (G < 140) & (B < 95) & (R > G) & (G > B)
+    dark = (R < 70) & (G < 70) & (B < 70) & (a[..., 3] > 0)
+    boots = ndimage.binary_dilation(brown, iterations=1) | brown
+    boots &= ndimage.binary_dilation(dark, iterations=1) | dark
+    lab, n = ndimage.label(boots)
+    if n == 0:
+        return frame
+    sizes = ndimage.sum(boots, lab, index=np.arange(1, n + 1))
+    keep = [i + 1 for i in range(n) if sizes[i] >= 18]
+    for cid in keep:
+        ys, xs = np.where(lab == cid)
+        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        if x1 - x0 < 4 or y1 - y0 < 3:
+            continue
+        region = a[y0:y1, x0:x1].copy()
+        flipped = region[:, ::-1].copy()
+        mask = (lab[y0:y1, x0:x1] == cid)
+        # carry the outline/adjacent dark pixels with the boot
+        mask = ndimage.binary_dilation(mask, iterations=1) & (region[..., 3] > 0)
+        region[mask] = flipped[mask]
+        a[y0:y1, x0:x1] = region
+    return Image.fromarray(a)
+
+
+def lock_head(frames, head_source=None):
+    """Copy one head band into every frame so the head cannot turn."""
+    src = frames[0] if head_source is None else head_source
+    head = src.crop((0, 0, W, 44))
+    out = []
+    for f in frames:
+        f = f.copy()
+        f.paste((0, 0, 0, 0), (0, 0, W, 44))
+        f.alpha_composite(head, (0, 0))
+        out.append(f)
+    return out
+
+
+def build_from_frames(paths):
+    frames = [fit_pose(p) for p in paths]
+    frames = lock_head(frames)
+    sheet = Image.new("RGBA", (W * len(frames), H), (0, 0, 0, 0))
+    for i, f in enumerate(frames):
+        sheet.alpha_composite(f, (i * W, 0))
+    return sheet
+
+
 def build():
     a = fit(os.path.join(ROOT, "art/raw/walk_nearback_ref.png"))
     body = a.crop((0, SPLIT, W, H)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
@@ -102,13 +206,22 @@ def build():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--preview", action="store_true")
+    ap.add_argument("--frames", help="comma-separated pose PNGs (4 frames); bypasses mirror mode")
+    ap.add_argument("--out", default=os.path.join(ROOT, "assets/sprites/player_walk.png"))
     args = ap.parse_args()
-    sheet = build()
-    out = os.path.join(ROOT, "assets/sprites/player_walk.png")
+    if args.frames:
+        paths = [p.strip() for p in args.frames.split(",") if p.strip()]
+        if len(paths) != 4:
+            raise SystemExit("--frames needs exactly 4 paths")
+        sheet = build_from_frames(paths)
+    else:
+        sheet = build()
+    out = args.out
     sheet.save(out)
     print(f"wrote {out} ({sheet.width}x{sheet.height})")
     if args.preview:
         prev = sheet.resize((sheet.width * 8, sheet.height * 8), Image.Resampling.NEAREST)
+        os.makedirs(os.path.join(ROOT, "art/captures/walk_rig"), exist_ok=True)
         prev.save(os.path.join(ROOT, "art/captures/walk_rig/preview_8x.png"))
         print("wrote art/captures/walk_rig/preview_8x.png")
 

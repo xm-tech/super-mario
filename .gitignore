@@ -19,3 +19,11 @@ __pycache__/
 # OS
 .DS_Store
 *.tmp
+
+# Walk-cycle experiments / download logs (reproducible with tools/*.py)
+art/captures/walk_rig/
+art/raw/cn_walk/
+art/raw/cn_walk_ipa/
+art/raw/*download*.log
+art/raw/comfy_restart*.log
+art/raw/mref_*.png

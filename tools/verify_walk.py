@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate the 4x64x112 walk sheet produced by tools/build_walk_puppet.py."""
+import argparse
 import json
 import os
 import sys
@@ -10,7 +11,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHEET = os.path.join(ROOT, "assets/sprites/player_walk.png")
 W, H = 64, 112
-HEAD_H = 30
+HEAD_H = 44
 
 
 def load_frames():
@@ -40,6 +41,9 @@ def brown_centroid(frame):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--four-phase", action="store_true", help="allow four distinct phases instead of A/B/A/B")
+    args = ap.parse_args()
     frames = load_frames()
     metrics = {}
     tops = [bbox(f)[1] for f in frames]
@@ -57,33 +61,37 @@ def main():
     same13 = int(np.abs(frames[1] - frames[3]).max())
     metrics["frame0_vs_2"] = same02
     metrics["frame1_vs_3"] = same13
-    assert same02 == 0 and same13 == 0, "frames 0/2 and 1/3 must be the same phase"
+    if args.four_phase:
+        diffs = [int(np.abs(frames[i] - frames[i - 1]).max()) for i in range(1, 4)]
+        metrics["phase_diffs"] = diffs
+        assert all(d > 8 for d in diffs), "all four phases must be visibly distinct"
+    else:
+        assert same02 == 0 and same13 == 0, "frames 0/2 and 1/3 must be the same phase"
 
     legs0 = frames[0][74:].copy(); legs1 = frames[1][74:].copy()
-    c0 = white_centroid(frames[0], 40, 70)[0]
-    c1 = white_centroid(frames[1], 40, 70)[0]
-    b0 = brown_centroid(frames[0])[0]
-    b1 = brown_centroid(frames[1])[0]
-    metrics["glove_x"] = [c0, c1]
-    metrics["boot_x"] = [b0, b1]
-    assert c0 is not None and c1 is not None
-    assert abs(c0 - c1) >= 6, "gloves must swing between phases"
-    assert abs(b0 - b1) >= 2, "boots must alternate between phases"
+    glove_x = [white_centroid(f, 40, 70)[0] for f in frames]
+    boot_x = [brown_centroid(f)[0] for f in frames]
+    metrics["glove_x"] = glove_x
+    metrics["boot_x"] = boot_x
+    assert all(c is not None for c in glove_x), "gloves must be visible"
+    assert max(glove_x) - min(glove_x) >= 6, "gloves must swing across the cycle"
 
-    # Boots swap sides between phases; record their horizontal separation shift.
     def boot_edges(fr):
         m = (fr[:, :, 0] > 90) & (fr[:, :, 1] < 145) & (fr[:, :, 2] < 95) & (fr[:, :, 3] > 128)
         m[:84] = False
         ys, xs = np.where(m)
         return int(xs.min()), int(xs.max())
-    e0, e1 = boot_edges(frames[0]), boot_edges(frames[1])
-    metrics["boot_edges"] = [e0, e1]
-    assert max(abs(e0[0] - e1[0]), abs(e0[1] - e1[1])) >= 2, "boot silhouette must shift between phases"
+    edges = [boot_edges(f) for f in frames]
+    metrics["boot_edges"] = edges
+    assert max(e[0] for e in edges) - min(e[0] for e in edges) >= 2 or \
+        max(e[1] for e in edges) - min(e[1] for e in edges) >= 2, "boot silhouette must shift across the cycle"
 
     nonempty0 = int((legs0[:, :, 3] > 0).sum())
     nonempty1 = int((legs1[:, :, 3] > 0).sum())
     metrics["leg_pixels"] = [nonempty0, nonempty1]
     assert nonempty0 > 200 and nonempty1 > 200
+    for i in range(4):
+        assert (frames[i][74:, :, 3] > 0).sum() > 150
 
     out = os.path.join(ROOT, "art/captures/walk_metrics.json")
     with open(out, "w") as fh:

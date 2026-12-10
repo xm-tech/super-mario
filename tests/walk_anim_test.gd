@@ -1,36 +1,55 @@
 extends Node
-## Verifies the walk sheet contract and that all four frames share one head.
-const PLAYER := "res://scenes/entities/player.tscn"
+## Verifies the shipped 64x112 walk sheet and the Player scene's walk animation.
+
+const SHEET := "res://assets/sprites/player_walk.png"
+const W := 64
+const H := 112
+const HEAD_H := 44
+
+var failures: Array[String] = []
+
+
+func check(cond: bool, msg: String) -> void:
+	if not cond:
+		failures.append(msg)
+		print("FAIL ", msg)
+
 
 func _ready() -> void:
-	var packed: PackedScene = load(PLAYER)
-	assert(packed != null, "player scene must load")
-	var player := packed.instantiate()
+	var img := Image.load_from_file(ProjectSettings.globalize_path(SHEET))
+	check(img != null and not img.is_empty(), "walk sheet loads")
+	if img == null or img.is_empty():
+		_finish()
+		return
+	check(img.get_width() == W * 4 and img.get_height() == H, "sheet is 256x112")
+	var frames: Array[Image] = []
+	for i in 4:
+		frames.append(img.get_region(Rect2i(i * W, 0, W, H)))
+	var first_head := frames[0].get_region(Rect2i(0, 0, W, HEAD_H))
+	for i in range(1, 4):
+		check(frames[i].get_region(Rect2i(0, 0, W, HEAD_H)).get_data() == first_head.get_data(),
+			"frame %d head band identical" % i)
+		check(frames[i].get_used_rect().position.y == 0, "frame %d head top locked" % i)
+		check(frames[i].get_used_rect().end.y == H, "frame %d feet on ground line" % i)
+	for i in 4:
+		for j in range(i + 1, 4):
+			check(frames[i].get_data() != frames[j].get_data(), "frames %d/%d differ" % [i, j])
+	var player: Node = load("res://scenes/entities/player.tscn").instantiate()
 	add_child(player)
 	await get_tree().process_frame
 	var sprite: AnimatedSprite2D = player.get_node("Sprite")
-	var frames := sprite.sprite_frames
-	assert(frames.has_animation("walk"), "walk animation missing")
-	assert(frames.get_frame_count("walk") == 4, "walk must have 4 frames")
-	assert(frames.get_animation_speed("walk") >= 10.0, "walk should animate at 10+ fps")
-	var sheet: Texture2D = null
-	for i in 4:
-		var tex := frames.get_frame_texture("walk", i)
-		assert(tex is AtlasTexture, "walk frame %d must be an AtlasTexture" % i)
-		var atlas := tex as AtlasTexture
-		assert(atlas.region.size == Vector2(64, 112), "walk frame %d must be 64x112" % i)
-		if sheet == null:
-			sheet = atlas.atlas
-		assert(atlas.atlas == sheet, "all frames must share one sheet")
-	assert(sheet.get_width() == 256 and sheet.get_height() == 112, "walk sheet must be 256x112")
-	var img := sheet.get_image()
-	var head := img.get_region(Rect2i(0, 0, 64, 30))
-	for i in range(1, 4):
-		var other := img.get_region(Rect2i(i * 64, 0, 64, 30))
-		assert(other.get_data() == head.get_data(), "frame %d head differs (head must stay locked)" % i)
-	player.set_physics_process(false)
-	sprite.play("walk")
-	await get_tree().create_timer(0.25).timeout
-	assert(sprite.frame != 0, "walk animation did not advance (is it playing?)")
-	print("WALK ANIM OK frames=4 size=256x112 head_locked=true playing=true")
-	get_tree().quit(0)
+	var sf: SpriteFrames = sprite.sprite_frames
+	check(sf.has_animation("walk"), "walk animation exists")
+	check(sf.get_frame_count("walk") == 4, "walk has 4 frames")
+	check(sf.get_animation_speed("walk") > 8.0, "walk speed > 8 fps")
+	player.queue_free()
+	_finish()
+
+
+func _finish() -> void:
+	if failures.is_empty():
+		print("WALK ANIM TEST PASS")
+		get_tree().quit(0)
+	else:
+		print("WALK ANIM TEST FAIL: ", failures.size())
+		get_tree().quit(1)

@@ -114,12 +114,16 @@ Notes:
 
 ## Walk cycle rebuild (2026-12)
 
-The original AI sheet (`player_walk.png`, 4×64×112) alternated facing direction between frames, repeated one stride and kept the arms static, which made the head spin and the legs never alternate in-game. The shipped sheet is built by `tools/build_walk_puppet.py` from a FLUX.2 **multi-reference edit**:
+The original AI sheet (`player_walk.png`, 4×64×112) alternated facing direction between frames, repeated one stride and kept the arms static, which made the head spin and the legs never alternate in-game. The shipped sheet is built by `tools/build_walk_from_flux.py` from four clean FLUX.2 reference-edit poses:
 
-- character reference: `assets/sprites/player_idle.png`; pose reference: a black stick figure (right leg forward, near arm back); the render is `art/raw/walk_nearback_ref.png` (512×512, magenta background).
-- the render is keyed, cropped, fitted to 60×110 and bottom-aligned in a 64×112 cell (phase A).
-- phase B mirrors the **body below the chin** (never the head), so arms and legs swap phase; the boots are re-seated from A so the toes keep pointing right; tiny ankle slivers are cleaned deterministically.
-- the head band is copied byte-for-byte into every frame, so the head never turns; frames are emitted as `A, B, A, B` (two unique phases repeated to fill the 4-frame contract).
-- `tools/verify_walk.py` asserts: 4×64×112, identical head band, ground line, frame pairs, glove swing ≥6 px, boot silhouette shift; `tests/walk_anim_test.tscn` asserts the Godot AtlasTexture contract and head lock at runtime.
+- poses: `art/raw/walk_nearback_ref.png` (contact), `walkpose_b_raw.png` (passing), `walkpose_f_raw.png` (opposite contact), `walkpose_h_raw.png` (passing). `walkpose_f_raw` was generated after the "near arm back" reference edit and is the only clean source with a genuine opposite stride.
+- `build_walk_puppet.fit()` keys the magenta background, keeps the largest component, crops, fits to 60×110 and bottom-aligns into 64×112.
+- the **44px head band is taken from `assets/sprites/player_idle.png`** and stamped byte-for-byte onto every frame, so idle→walk does not change face, hat, head angle or size.
+- the passing frame loses its near arm in the source render; `graft_near_arm()` copies the near arm from the opposite contact frame so the arm is present in the cycle.
+- four distinct phases are emitted (contact, passing, opposite contact, passing), not A/B/A/B.
+- `tools/verify_walk.py --four-phase` asserts: 4×64×112, head band identical, ground line, all four phases distinct, glove swing ≥6 px, boot silhouette shift, leg pixel mass.
+- `tests/walk_anim_test.tscn` asserts the same contract at runtime (source PNG head band, top/ground rows, animation frame count and speed).
 
-Preview: `art/captures/walk_cycle_v3.gif`; before/after: `art/captures/walk_fix_before_after.png`; metrics: `art/captures/walk_metrics.json`.
+ControlNet experiment: SDXL base + `controlnet_union_sdxl` (openpose) + IPAdapter Plus (ViT-H) is installed and wired in `tools/controlnet_walk_ipa.py`, with parametrised OpenPose skeletons from `tools/make_openpose_poses.py`. It can control stride position, but at this model scale it produced inconsistent clothing, a backpack artifact and occasional backward boots; the shipped animation therefore uses the FLUX reference poses above. The ControlNet pipeline is kept as an optional experiment, not as the production asset path.
+
+Preview: `art/captures/walk_cycle_v4.gif`; before/after: `art/captures/walk_fix_before_after.png`; in-game contact: `art/captures/walk_seq/contact_in_game_big.png`; metrics: `art/captures/walk_metrics.json`.
