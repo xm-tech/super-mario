@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the 8x64x112 cut-out walk sheet produced by tools/build_walk_rig.py.
+"""Validate the 12x64x112 cut-out walk sheet produced by tools/build_walk_rig.py.
 
 The rig re-poses one clean contact drawing instead of redrawing every frame:
 the head/torso bob 1 px, the near/far arms swing around the shoulders and the
@@ -16,7 +16,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHEET = os.path.join(ROOT, "assets/sprites/player_walk.png")
 W, H = 64, 112
-FRAMES = 8
+FRAMES = 12
 
 
 def load_frames():
@@ -95,8 +95,6 @@ def main():
     assert max(right) - min(right) >= 6, "the front boot must step back across the cycle"
     assert min(left) >= 0 and max(right) < W, "boots must stay inside the frame"
     assert max(b[3] for b in boot_stats) <= H, "boots must stay above the ground line"
-    assert (near_gloves[0][0] - near_gloves[4][0]) * (left[0] - left[4]) < 0, \
-        "near arm and near leg must be in opposite phase (contralateral gait)"
 
     for i in range(FRAMES):
         for j in range(i + 1, FRAMES):

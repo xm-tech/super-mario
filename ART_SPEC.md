@@ -45,7 +45,7 @@ LANCZOS + light unsharp; do not leave soft photographic edges.
 
 | # | Output path | Size (px) | Content / prompt gist |
 |---|---|---|---|
-| 1 | `assets/sprites/player_walk.png` | 8 frames × **64×112** (512×112) | Built by `tools/build_walk_rig.py` from the single contact pose `art/raw/walkpose_a_raw.png`: cut-out upper body with rotating arms/legs, boots kept on the ground line; see "Walk cycle rebuild" below. |
+| 1 | `assets/sprites/player_walk.png` | 12 frames × **64×112** (768×112) | Built by `tools/build_walk_video_rig.py` from the Blender walk video motion; one fixed upper body, video-driven arms/legs, boots on the ground line; see "Walk cycle rebuild" below. |
 | 2 | `assets/sprites/player_idle.png` | **64×112** | same hero standing idle (from `art/raw/test_player.png` is an approved reference), 1024×1024 |
 | 3 | `assets/sprites/player_jump.png` | **64×112** | same hero jumping, fist up, legs tucked, 1024×1024 |
 | 4 | `assets/sprites/player_hurt.png` | **64×112** | same hero dizzy/knocked back (optional if time) |
@@ -80,10 +80,10 @@ Also generate (optional, only after the mandatory list is done):
    ground shadow; it must be gone.
 3. Trim to alpha bbox, resize to target size preserving aspect, center horizontally,
    bottom-align vertically on the exact canvas.
-4. The walk sheet is **not** assembled from four independently generated cells.
-   `tools/build_walk_rig.py` builds the 8×64×112 strip from one fitted contact
-   pose (deterministic cut-out, see "Walk cycle rebuild"). Only that single
-   source pose is keyed/trimmed.
+4. The walk sheet is **not** assembled from independently generated cells.
+   `tools/build_walk_video_rig.py` builds the 12×64×112 strip from one fitted
+   Mario cut-out driven by the Blender reference video (see "Walk cycle rebuild").
+   Only that single source drawing is keyed/trimmed.
 5. For `atlas_terrain.png`: render each of the 4 tiles to 64×64 and paste at
    (0,0),(64,0),(0,64),(64,64).
 6. Save PNG with `optimize=True`. Write `assets/sprites/manifest.json`:
@@ -98,7 +98,7 @@ Also generate (optional, only after the mandatory list is done):
 - [ ] Every mandatory path exists, is RGBA (sprites), and has the exact listed size.
 - [ ] No magenta pixels remain in any sprite (`python` check: count pixels with
 	  R>200,B>200,G<60 == 0).
-- [ ] Walk strip has 8 distinct consistent frames, no clipping.
+- [ ] Walk strip has 12 distinct consistent frames, no clipping.
 - [ ] Tiles look like a coherent set; atlas is exactly 128×128.
 - [ ] Contact sheet reviewed visually; report any asset you consider weak.
 - [ ] All raw generations kept under `art/raw/` with descriptive names.
@@ -114,15 +114,18 @@ Notes:
 
 ## Walk cycle rebuild (2026-12)
 
-The original AI sheet (`player_walk.png`, 4×64×112) alternated facing direction between frames, repeated one stride and kept the arms static, which made the head spin and the legs never alternate in-game. A first head-lock fix still let each pose drift at the waist, which showed as a detached upper/lower body. A later "two complete uppers + four leg phases" hybrid still re-rotated the legs per frame, so the pant cuffs and crotch leaked white or dark shadow at the waist. The shipped sheet is built by `tools/build_walk_rig.py`:
+The original AI sheet alternated facing direction, repeated one stride and kept the arms static. The final animation is **motion transfer from a Blender reference video**, not per-frame AI redraw:
 
-- one clean FLUX.2 reference-edit contact pose: `art/raw/walkpose_a_raw.png`, fitted to 64×112 with its own head (no head stamping, no cross-pose seam);
-- the single drawing is cut into reusable parts: head/torso/hip seat, near and far arms (shoulder pivots), near and far trousers (hip pivots) and one boot cutout;
-- each frame re-poses those parts: the torso/head bob 1 px, the arms swing in opposite phase, the trousers swing around the hips and the boots ride the trouser cuffs and stay on the ground line; there is no per-frame redraw, so the art cannot drift or grow a neck/waist seam;
-- every frame is 64×112; the 8-frame sheet is 512×112 and plays at 14fps;
-- `tools/verify_walk.py` asserts: 512×112, ground line, all 8 frames distinct, both boots visible, a 1–2 px body bob, near/far glove swing ≥6/3 px, left/right boot stride ≥6 px and contralateral arm/leg phase;
-- `tests/walk_anim_test.tscn` asserts the same contract at runtime; `tests/respawn_test.tscn` verifies every life/checkpoint respawn lands on solid ground.
+1. `tools/blender_walk_ref.py` renders a 48-frame, 24fps side-view stick walk (unique-colour joint spheres, 2D IK, ground contact) to `art/raw/walk_video/ref_walk.mp4`.
+2. `tools/extract_walk_motion.py` decodes the MP4, tracks the coloured limb endpoints, converts them to hip/shoulder angles + pelvis bob + foot lift, and stores 12 sampled frames in `art/processed/walk_motion.json`.
+3. `tools/build_walk_video_rig.py` uses those angles to pose reusable Mario cut-outs (head/torso, near/far arm, near/far trousers, boot). One drawing supplies the whole upper body, so the head cannot turn and the waist cannot grow a seam; the boots ride the trouser cuffs and stay on the ground line.
+4. The shipped sheet is **768×112 = 12 frames × 64×112**, played at 16fps.
 
-ControlNet experiment: SDXL base + `controlnet_union_sdxl` (openpose) + IPAdapter Plus (ViT-H) is installed and wired in `tools/controlnet_walk_ipa.py`, with parametrised OpenPose skeletons from `tools/make_openpose_poses.py`. It controls stride position, but at this model scale it produced inconsistent clothing, a backpack artifact and occasional backward boots; the shipped animation therefore uses the single FLUX contact pose above. The ControlNet pipeline is kept as an optional experiment, not as the production asset path.
+Verification:
+- `tools/verify_walk.py`: 12 frames, ground line, 1–3px bob, near/far glove swing, both boots visible, left/right boot stride ≥6px, all frames distinct.
+- `tests/walk_anim_test.tscn`: runtime contract for the Player animation (12 frames, speed >10fps, boot/glove extents).
+- `tests/respawn_test.tscn`: every life/checkpoint respawn lands on solid ground.
 
-Preview: `art/captures/walk_rig/walk_8f_preview.gif`; contact sheet: `art/captures/walk_rig/walk_8f_contact_sheet.png`; in-game contact: `art/captures/walk_seq/contact_in_game_8f.png`; metrics: `art/captures/walk_metrics.json`.
+Preview: `art/captures/walk_rig/walk_12f_preview.gif`; in-game contact: `art/captures/walk_seq/contact_in_game_12f.png`; metrics: `art/captures/walk_metrics.json`.
+
+ControlNet experiment: SDXL + ControlNet Union (OpenPose) + IPAdapter was installed and tested (`tools/controlnet_walk_ipa.py`). It controls stride position but produced inconsistent clothing/backpack artifacts at this model scale, so it is kept as an optional experiment, not the production path.

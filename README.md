@@ -4,7 +4,7 @@
 
 ![Level 1](art/captures/capture_l1_start.png)
 
-![行走循环](art/captures/walk_cycle_v4.gif)
+![行走循环](art/captures/walk_rig/walk_12f_preview.gif)
 
 | | |
 |---|---|
@@ -86,14 +86,16 @@ main_menu / level / win_screen / game_over
 美术全部由本机 **ComfyUI + FLUX.2 Klein 4B** 生成，脚本在 `tools/`：
 
 - `tools/comfy_gen.py`：向本地 `http://127.0.0.1:8188` 提交 workflow、轮询、下载 PNG。
-- `tools/process_art.py`：品红抠图、去地面阴影、裁剪/居中/底部对齐、统一画布、拼合 8 帧走路条与 128×128 地形图集，并写 `assets/sprites/manifest.json`。
-- `tools/build_walk_rig.py`：8 帧行走循环构建器（单张接触姿态拆件重摆：躯干起伏 + 双臂摆动 + 双腿迈步 + 靴子跟随裤脚）；`tools/build_walk_puppet.py` 为通用工具函数。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
+- `tools/process_art.py`：品红抠图、去地面阴影、裁剪/居中/底部对齐、统一画布、拼合 128×128 地形图集，并写 `assets/sprites/manifest.json`。
+- `tools/blender_walk_ref.py`：Blender headless 生成侧视走路参考视频（48 帧、纯色关节球 + 2D IK），输出 `art/raw/walk_video/ref_walk.mp4` 与 `skeleton.json`。
+- `tools/extract_walk_motion.py`：用 OpenCV 从视频按颜色跟踪关节/肢体，输出 `art/processed/walk_motion.json`（12 个采样帧的髋角、肩角、起伏与抬脚高度）。
+- `tools/build_walk_video_rig.py`：复用 `tools/build_walk_rig.py` 的 Mario 拆件（头/躯干、近远手臂、近远裤腿、靴子），按视频提取的角度重新摆姿，生成 12 帧行走条。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
 - 风格提示词、精确尺寸和验收标准见 `ART_SPEC.md`；生成原图在 `art/raw/`，处理结果在 `assets/sprites/`、`assets/tiles/`、`assets/sprites/title_bg.png`。
-- 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 512×112（8×64×112）；敌人、金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
+- 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 768×112（12×64×112）；敌人、金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
 
-**行走循环修正（2026-12）**：旧版 4 帧由独立 AI 姿态拼接，存在朝向交替、同一步伐重复、手臂脱节和腰胯接缝。现由 `tools/build_walk_rig.py` 从一张干净的 FLUX.2 侧视接触姿态（`walkpose_a_raw.png`）拆出可复用部件（头/躯干、近/远手臂、近/远裤腿、靴子），再按骨架重新摆姿：躯干/头部 1px 起伏，双臂绕肩前后摆动，双腿绕髋前后迈步，靴子跟随裤脚并保持贴地；每帧 64×112，14fps，共 8 帧。这样既避免了逐帧重画导致的画风漂移，也不是“上半身静止只滑靴子”。`tools/verify_walk.py` 和 `tests/walk_anim_test.tscn` 会检查 512×112、脚底贴地、8 帧互异、身体起伏、近/远手套摆幅、左右靴子步幅和手臂-腿对侧相位；`tests/respawn_test.tscn` 额外验证每条命/每个检查点复活都落在地面。预览见 `art/captures/walk_rig/walk_8f_preview.gif`，接触表见 `art/captures/walk_rig/walk_8f_contact_sheet.png`。
+**行走循环修正（2026-12）**：旧版 4 帧由独立 AI 姿态拼接，存在朝向交替、同一步伐重复、手臂脱节和腰胯接缝；8 帧版仍靠正弦摆姿。现在改为**动作迁移**：Blender 参考视频给出自然的支撑/摆动时序与关节角，`extract_walk_motion.py` 解码视频、按颜色跟踪肢体端点并计算角度，`build_walk_video_rig.py` 用这些角度驱动固定的 Mario 拆件（头/躯干、近/远手臂、近/远裤腿、靴子），因此头部、躯干和腰胯只来自同一张画，不再逐帧重画或重新拼接。成品 12 帧、每帧 64×112、16fps；预览见 `art/captures/walk_rig/walk_12f_preview.gif`，游戏内接触表见 `art/captures/walk_seq/contact_in_game_12f.png`。
 
-> ComfyUI 里同时安装了 SDXL + ControlNet Union (OpenPose) + IPAdapter Plus，脚本为 `tools/controlnet_walk.py` / `tools/controlnet_walk_ipa.py`。ControlNet 能控制跨步位置，但当前模型规模下服装/背包/鞋尖仍不稳定，所以成品使用上面的 FLUX 参考姿态；ControlNet 管线保留为可选实验。
+> ComfyUI 里同时安装了 SDXL + ControlNet Union (OpenPose) + IPAdapter Plus，脚本为 `tools/controlnet_walk.py` / `tools/controlnet_walk_ipa.py`。ControlNet 能控制跨步位置，但当前模型规模下服装/背包/鞋尖仍不稳定，所以成品使用上面的视频/拆件管线；ControlNet 管线保留为可选实验。
 
 > 美术为 AI 生成的同人像素风素材，风格在生成时锁定为 16-bit、粗描边、高饱和；个别素材可能存在透视/比例差异，已按“可用优先”处理。
 
@@ -114,10 +116,9 @@ godot --headless --path . tests/pause_test.tscn        # 暂停覆盖层开/关
 godot --headless --path . tests/death_flow_test.tscn   # 死亡扣命/Game Over/重开/通关
 godot --headless --path . tests/enemy_test.tscn        # 敌人踩踏判定
 godot --headless --path . tests/item_test.tscn         # 金币/蘑菇/顶砖/破砖
-godot --headless --path . tests/walk_anim_test.tscn    # 行走 8 帧/512×112/地面线/身体起伏/摆臂摆腿
+godot --headless --path . tests/walk_anim_test.tscn    # 行走 12 帧/768×112/地面线/身体起伏/摆臂摆腿
 godot --headless --path . tests/respawn_test.tscn      # 每条命/检查点复活落在地面
-python3 tools/verify_walk.py                          # 行走图 8×64×112 步态/摆臂/摆腿验收
-godot --headless --path . tests/item_test.tscn         # 蘑菇/砖块/受伤缩小/得分
+python3 tools/verify_walk.py                          # 行走图 12×64×112 步态/摆臂/摆腿验收
 # 真实渲染截图（需图形环境）
 godot --path . scenes/debug/capture.tscn -- 1
 godot --path . scenes/debug/capture.tscn -- 2
@@ -135,7 +136,7 @@ open build/SuperMarioPixelAdventure.zip
 
 ```bash
 "Super Mario- Pixel Adventure.app/Contents/MacOS/Super Mario- Pixel Adventure" --headless --asset-check
-# ASSET_CHECK walk (512, 112) hash=2228540094
+# ASSET_CHECK walk (768, 112) hash=3921274850
 ```
 
 ## 目录
@@ -146,7 +147,7 @@ scripts/    对应脚本 + autoload + resources/level_data.gd
 resources/  关卡 ASCII、UI 主题
 assets/     sprites/ tiles/ audio/ fonts/
 art/        raw/（ComfyUI 原图）、processed/（抠图中间产物）、captures/（截图）
-tools/      comfy_gen.py / process_art.py / make_audio.py
+tools/      comfy_gen.py / process_art.py / make_audio.py / blender_walk_ref.py / extract_walk_motion.py
 tests/      headless 测试
 ART_SPEC.md 美术规格与验收清单
 ```
