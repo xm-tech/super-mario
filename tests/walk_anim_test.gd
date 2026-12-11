@@ -1,10 +1,11 @@
 extends Node
-## Verifies the shipped 64x112 walk sheet and the Player scene's walk animation.
+## Verifies the shipped 64x112, 8-frame cut-out walk sheet and the Player scene's walk animation.
+## The rig re-poses one contact drawing: 1 px body bob, contralateral arm/leg swing.
 
 const SHEET := "res://assets/sprites/player_walk.png"
 const W := 64
 const H := 112
-const HEAD_H := 44
+const FRAMES := 8
 
 var failures: Array[String] = []
 
@@ -15,33 +16,79 @@ func check(cond: bool, msg: String) -> void:
 		print("FAIL ", msg)
 
 
+func glove_x(img: Image, near: bool) -> float:
+	var total := 0.0
+	var count := 0
+	for y in range(56, H):
+		for x in range(W):
+			if near and x >= 28:
+				continue
+			if not near and x < 50:
+				continue
+			var c := img.get_pixel(x, y)
+			if c.a > 0.5 and c.r > 0.78 and c.g > 0.78 and c.b > 0.78:
+				total += float(x)
+				count += 1
+	return total / float(count) if count > 0 else -1.0
+
+
+func boot_edge(img: Image, leftmost: bool) -> int:
+	var best := -1
+	for y in range(90, H):
+		for x in range(W):
+			var c := img.get_pixel(x, y)
+			if c.a > 0.5 and c.r > 0.35 and c.g > 0.18 and c.g < 0.6 and c.b < 0.38 and c.r > c.g + 0.15:
+				if best == -1 or (leftmost and x < best) or (not leftmost and x > best):
+					best = x
+	return best
+
+
 func _ready() -> void:
 	var img := Image.load_from_file(ProjectSettings.globalize_path(SHEET))
 	check(img != null and not img.is_empty(), "walk sheet loads")
 	if img == null or img.is_empty():
 		_finish()
 		return
-	check(img.get_width() == W * 4 and img.get_height() == H, "sheet is 256x112")
+	check(img.get_width() == W * FRAMES and img.get_height() == H, "sheet is 512x112")
 	var frames: Array[Image] = []
-	for i in 4:
+	for i in FRAMES:
 		frames.append(img.get_region(Rect2i(i * W, 0, W, H)))
-	var first_head := frames[0].get_region(Rect2i(0, 0, W, HEAD_H))
-	for i in range(1, 4):
-		check(frames[i].get_region(Rect2i(0, 0, W, HEAD_H)).get_data() == first_head.get_data(),
-			"frame %d head band identical" % i)
-		check(frames[i].get_used_rect().position.y == 0, "frame %d head top locked" % i)
-		check(frames[i].get_used_rect().end.y == H, "frame %d feet on ground line" % i)
-	for i in 4:
-		for j in range(i + 1, 4):
+	var min_top := H
+	var max_top := 0
+	for i in FRAMES:
+		var used := frames[i].get_used_rect()
+		check(used.end.y == H, "frame %d feet on the ground line" % i)
+		min_top = mini(min_top, used.position.y)
+		max_top = maxi(max_top, used.position.y)
+	check(max_top - min_top >= 1, "torso/head bobs 1-2 px")
+	for i in FRAMES:
+		for j in range(i + 1, FRAMES):
 			check(frames[i].get_data() != frames[j].get_data(), "frames %d/%d differ" % [i, j])
+	var ng0 := glove_x(frames[0], true)
+	var ng4 := glove_x(frames[4], true)
+	var fg0 := glove_x(frames[0], false)
+	var fg4 := glove_x(frames[4], false)
+	check(ng0 > 0.0 and ng4 > 0.0, "near glove visible")
+	check(fg0 > 0.0 and fg4 > 0.0, "far glove visible")
+	check(absf(ng0 - ng4) >= 6.0, "near arm swings")
+	check(absf(fg0 - fg4) >= 3.0, "far arm swings")
+	var bl0 := boot_edge(frames[0], true)
+	var bl4 := boot_edge(frames[4], true)
+	var br0 := boot_edge(frames[0], false)
+	var br4 := boot_edge(frames[4], false)
+	check(bl0 >= 0 and bl4 >= 0, "back boot visible")
+	check(br0 >= 0 and br4 >= 0, "front boot visible")
+	check(absf(bl0 - bl4) >= 6.0, "back boot steps forward")
+	check(absf(br0 - br4) >= 6.0, "front boot steps back")
+	check((ng0 - ng4) * (bl0 - bl4) < 0.0, "near arm and near leg in opposite phase")
 	var player: Node = load("res://scenes/entities/player.tscn").instantiate()
 	add_child(player)
 	await get_tree().process_frame
 	var sprite: AnimatedSprite2D = player.get_node("Sprite")
 	var sf: SpriteFrames = sprite.sprite_frames
 	check(sf.has_animation("walk"), "walk animation exists")
-	check(sf.get_frame_count("walk") == 4, "walk has 4 frames")
-	check(sf.get_animation_speed("walk") > 8.0, "walk speed > 8 fps")
+	check(sf.get_frame_count("walk") == FRAMES, "walk has %d frames" % FRAMES)
+	check(sf.get_animation_speed("walk") > 10.0, "walk speed > 10 fps")
 	player.queue_free()
 	_finish()
 

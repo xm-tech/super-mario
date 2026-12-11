@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Validate the 4x64x112 walk sheet produced by tools/build_walk_puppet.py."""
-import argparse
+"""Validate the 8x64x112 cut-out walk sheet produced by tools/build_walk_rig.py.
+
+The rig re-poses one clean contact drawing instead of redrawing every frame:
+the head/torso bob 1 px, the near/far arms swing around the shoulders and the
+near/far trousers swing around the hips with the boots riding the cuffs.
+The checks below pin the resulting gait: opposite arm/leg phase, a visible
+left/right boot stride, a 1-2 px body bob and a continuous ground line.
+"""
 import json
 import os
-import sys
 
 import numpy as np
 from PIL import Image
@@ -11,14 +16,14 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHEET = os.path.join(ROOT, "assets/sprites/player_walk.png")
 W, H = 64, 112
-HEAD_H = 44
+FRAMES = 8
 
 
 def load_frames():
     sheet = Image.open(SHEET).convert("RGBA")
-    if sheet.size != (W * 4, H):
-        raise AssertionError(f"sheet must be {W*4}x{H}, got {sheet.size}")
-    return [np.array(sheet.crop((i * W, 0, (i + 1) * W, H))).astype(np.int16) for i in range(4)]
+    if sheet.size != (W * FRAMES, H):
+        raise AssertionError(f"sheet must be {W * FRAMES}x{H}, got {sheet.size}")
+    return [np.array(sheet.crop((i * W, 0, (i + 1) * W, H))).astype(np.int16) for i in range(FRAMES)]
 
 
 def bbox(frame):
@@ -27,71 +32,81 @@ def bbox(frame):
     return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
 
 
-def white_centroid(frame, y0, y1):
-    a = frame[y0:y1]
-    m = (a[:, :, 0] > 205) & (a[:, :, 1] > 205) & (a[:, :, 2] > 205) & (a[:, :, 3] > 128)
-    ys, xs = np.where(m)
-    return (float(xs.mean()), float(ys.mean() + y0)) if len(xs) else (None, None)
+def white_mask(frame):
+    return (frame[:, :, 0] > 200) & (frame[:, :, 1] > 200) & (frame[:, :, 2] > 200) & (frame[:, :, 3] > 128)
 
 
-def brown_centroid(frame):
-    m = (frame[:, :, 0] > 90) & (frame[:, :, 1] < 145) & (frame[:, :, 2] < 95) & (frame[:, :, 3] > 128)
+def brown_mask(frame):
+    # Boot leather: red/orange-brown with a mid green channel.  The hat/shirt
+    # red has g<50, the skin has g>150, so both are excluded.
+    m = (frame[:, :, 0] > 90) & (frame[:, :, 1] > 50) & (frame[:, :, 1] < 150) & \
+        (frame[:, :, 2] < 95) & (frame[:, :, 3] > 128)
+    m[:90] = False
+    return m
+
+
+def centroid(m):
+    yy, xx = np.where(m)
+    return float(xx.mean()), float(yy.mean()), int(m.sum())
+
+
+def glove(frame, near):
+    ys, xs = np.mgrid[0:H, 0:W]
+    m = white_mask(frame) & (ys > 55) & ((xs < 28) if near else (xs >= 50))
+    return centroid(m)
+
+
+def boots(frame):
+    m = brown_mask(frame)
     ys, xs = np.where(m)
-    return float(xs.mean()), float(ys.mean())
+    return int(xs.min()), int(xs.max()), int(ys.min()), int(ys.max()), int(m.sum())
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--four-phase", action="store_true", help="allow four distinct phases instead of A/B/A/B")
-    args = ap.parse_args()
     frames = load_frames()
     metrics = {}
+
     tops = [bbox(f)[1] for f in frames]
     bottoms = [bbox(f)[3] for f in frames]
     metrics["top_y"] = tops
     metrics["bottom_y"] = bottoms
-    assert len(set(bottoms)) == 1 and bottoms[0] == H, "all frames must touch the ground line"
-    assert len(set(tops)) == 1, "head top must be locked"
+    assert set(bottoms) == {H}, "all frames must touch the ground line"
+    bob = max(tops) - min(tops)
+    metrics["bob_y"] = bob
+    assert 1 <= bob <= 2, "the torso/head must bob 1-2 px across the cycle"
 
-    head_diff = max(int(np.abs(frames[i][:HEAD_H] - frames[0][:HEAD_H]).max()) for i in range(4))
-    metrics["head_max_diff"] = head_diff
-    assert head_diff <= 2, "head band must be identical across frames"
+    near_gloves = [glove(f, True) for f in frames]
+    far_gloves = [glove(f, False) for f in frames]
+    assert min(g[2] for g in near_gloves) > 50, "near glove must stay visible"
+    assert min(g[2] for g in far_gloves) > 10, "far glove must stay visible"
+    metrics["near_glove_x"] = [round(g[0], 1) for g in near_gloves]
+    metrics["far_glove_x"] = [round(g[0], 1) for g in far_gloves]
+    assert abs(near_gloves[0][0] - near_gloves[4][0]) >= 6, "near arm must swing"
+    assert abs(far_gloves[0][0] - far_gloves[4][0]) >= 3, "far arm must swing"
+    assert (near_gloves[0][0] - near_gloves[4][0]) * (far_gloves[0][0] - far_gloves[4][0]) < 0, \
+        "the two arms must swing in opposite directions"
 
-    same02 = int(np.abs(frames[0] - frames[2]).max())
-    same13 = int(np.abs(frames[1] - frames[3]).max())
-    metrics["frame0_vs_2"] = same02
-    metrics["frame1_vs_3"] = same13
-    if args.four_phase:
-        diffs = [int(np.abs(frames[i] - frames[i - 1]).max()) for i in range(1, 4)]
-        metrics["phase_diffs"] = diffs
-        assert all(d > 8 for d in diffs), "all four phases must be visibly distinct"
-    else:
-        assert same02 == 0 and same13 == 0, "frames 0/2 and 1/3 must be the same phase"
+    boot_stats = [boots(f) for f in frames]
+    metrics["boot_edges"] = boot_stats
+    assert min(b[4] for b in boot_stats) > 120, "both boots must stay visible in every frame"
+    left = [b[0] for b in boot_stats]
+    right = [b[1] for b in boot_stats]
+    assert max(left) - min(left) >= 6, "the back boot must step forward across the cycle"
+    assert max(right) - min(right) >= 6, "the front boot must step back across the cycle"
+    assert min(left) >= 0 and max(right) < W, "boots must stay inside the frame"
+    assert max(b[3] for b in boot_stats) <= H, "boots must stay above the ground line"
+    assert (near_gloves[0][0] - near_gloves[4][0]) * (left[0] - left[4]) < 0, \
+        "near arm and near leg must be in opposite phase (contralateral gait)"
 
-    legs0 = frames[0][74:].copy(); legs1 = frames[1][74:].copy()
-    glove_x = [white_centroid(f, 40, 70)[0] for f in frames]
-    boot_x = [brown_centroid(f)[0] for f in frames]
-    metrics["glove_x"] = glove_x
-    metrics["boot_x"] = boot_x
-    assert all(c is not None for c in glove_x), "gloves must be visible"
-    assert max(glove_x) - min(glove_x) >= 6, "gloves must swing across the cycle"
+    for i in range(FRAMES):
+        for j in range(i + 1, FRAMES):
+            assert int(np.abs(frames[i] - frames[j]).max()) > 0, f"frames {i}/{j} must differ"
+    for i in range(1, FRAMES):
+        assert int(np.abs(frames[i] - frames[i - 1]).max()) > 0, "adjacent frames must differ"
 
-    def boot_edges(fr):
-        m = (fr[:, :, 0] > 90) & (fr[:, :, 1] < 145) & (fr[:, :, 2] < 95) & (fr[:, :, 3] > 128)
-        m[:84] = False
-        ys, xs = np.where(m)
-        return int(xs.min()), int(xs.max())
-    edges = [boot_edges(f) for f in frames]
-    metrics["boot_edges"] = edges
-    assert max(e[0] for e in edges) - min(e[0] for e in edges) >= 2 or \
-        max(e[1] for e in edges) - min(e[1] for e in edges) >= 2, "boot silhouette must shift across the cycle"
-
-    nonempty0 = int((legs0[:, :, 3] > 0).sum())
-    nonempty1 = int((legs1[:, :, 3] > 0).sum())
-    metrics["leg_pixels"] = [nonempty0, nonempty1]
-    assert nonempty0 > 200 and nonempty1 > 200
-    for i in range(4):
-        assert (frames[i][74:, :, 3] > 0).sum() > 150
+    lower_pixels = [int((f[88:, :, 3] > 0).sum()) for f in frames]
+    metrics["lower_pixels"] = lower_pixels
+    assert min(lower_pixels) > 100, "lower body must be present in every frame"
 
     out = os.path.join(ROOT, "art/captures/walk_metrics.json")
     with open(out, "w") as fh:

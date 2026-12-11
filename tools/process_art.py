@@ -33,9 +33,9 @@ FONT_PATH = os.path.join(ROOT, "assets", "fonts", "PressStart2P-Regular.ttf")
 
 # id -> (output path, (w, h), mode, raw name, processing options)
 # mode: "sprite" (trim/fit/bottom), "tile" (center-square/fill 64), "scene" (plain resize),
-#       "strip" (4-frame walk), "atlas"
+#       "strip" (8-frame walk), "atlas"
 TARGETS = [
-    ("player_walk", "assets/sprites/player_walk.png", (256, 112), "strip",
+    ("player_walk", "assets/sprites/player_walk.png", (512, 112), "strip",
      "player_walk_raw.png", {}),
     ("player_idle", "assets/sprites/player_idle.png", (64, 112), "sprite",
      "player_idle_raw.png", {}),
@@ -493,9 +493,9 @@ def main():
             elif mode == "scene":
                 out = make_scene(raw_path, size, info)
             elif mode == "strip" and key == "player_walk":
-                from build_walk_puppet import build as build_walk
+                from build_walk_rig import build_sheet as build_walk
                 out = build_walk()
-                info["builder"] = "tools/build_walk_puppet.py"
+                info["builder"] = "tools/build_walk_rig.py"
             elif mode == "strip":
                 out = make_strip(raw_path, size, info, frame_w=64, frame_h=112)
             elif mode == "atlas":
@@ -548,6 +548,17 @@ def main():
             "seed": gl.get("seed"),
             "raw": rel(raw_p) if raw_p else None,
         }
+        if key == "player_walk":
+            # 8-frame rig-built sheet: one contact pose, rigid upper body +
+            # sliding boots.  The legacy AI strip raw is kept only as history.
+            entry = {
+                "path": rel_out,
+                "size": list(size),
+                "source_prompt": "Built by tools/build_walk_rig.py from one FLUX contact pose; rigid upper body + sliding boots.",
+                "seed": None,
+                "raw": rel(os.path.join(RAW, "walkpose_a_raw.png")),
+                "builder": "tools/build_walk_rig.py",
+            }
         if mode == "atlas":
             entry["raw"] = [rel(os.path.join(RAW, n)) for n in opts["tiles"]]
             entry["source_prompt"] = " || ".join(

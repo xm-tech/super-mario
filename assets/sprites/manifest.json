@@ -1,15 +1,16 @@
 {
-  "generated_at": "2026-12-10T06:07:09.903832+00:00",
+  "generated_at": "2026-12-10T15:13:08.923391+00:00",
   "items": [
     {
       "path": "assets/sprites/player_walk.png",
       "size": [
-        256,
+        512,
         112
       ],
-      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black mustache, side view, full body, four-frame walk cycle sprite sheet, four evenly spaced full-body walking poses arranged in one horizontal row, all four frames facing right, legs mid-stride, game animation frames, clean separation between frames",
-      "seed": 1234,
-      "raw": "art/raw/player_walk_raw.png"
+      "source_prompt": "Built by tools/build_walk_rig.py from one FLUX contact pose; rigid upper body + sliding boots.",
+      "seed": null,
+      "raw": "art/raw/walkpose_a_raw.png",
+      "builder": "tools/build_walk_rig.py"
     },
     {
       "path": "assets/sprites/player_idle.png",

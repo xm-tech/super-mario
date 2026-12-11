@@ -62,15 +62,15 @@ godot --headless --path . --export-release "macOS" build/SuperMarioPixelAdventur
 ```
 main_menu / level / win_screen / game_over
   level.tscn
-    Sky (CanvasLayer, 渐变天空)
-    Background (ParallaxBackground, 云/山丘/灌木)
-    Terrain (TileMapLayer, 运行时根据 ASCII + 图集生成碰撞)
-    Entities (Node2D, 运行时生成)
-      Player / Goomba / Koopa / Coin / Mushroom / ItemBlock / BrickBlock / Pipe
-      Goal / Checkpoint / Castle / 各种 Effect
-    Camera2D (平滑跟随 + 前瞻 + 纵向夹取)
-    HUD (CanvasLayer)
-    PauseMenu (CanvasLayer, process_mode=ALWAYS)
+	Sky (CanvasLayer, 渐变天空)
+	Background (ParallaxBackground, 云/山丘/灌木)
+	Terrain (TileMapLayer, 运行时根据 ASCII + 图集生成碰撞)
+	Entities (Node2D, 运行时生成)
+	  Player / Goomba / Koopa / Coin / Mushroom / ItemBlock / BrickBlock / Pipe
+	  Goal / Checkpoint / Castle / 各种 Effect
+	Camera2D (平滑跟随 + 前瞻 + 纵向夹取)
+	HUD (CanvasLayer)
+	PauseMenu (CanvasLayer, process_mode=ALWAYS)
 ```
 
 设计原则：
@@ -86,12 +86,12 @@ main_menu / level / win_screen / game_over
 美术全部由本机 **ComfyUI + FLUX.2 Klein 4B** 生成，脚本在 `tools/`：
 
 - `tools/comfy_gen.py`：向本地 `http://127.0.0.1:8188` 提交 workflow、轮询、下载 PNG。
-- `tools/process_art.py`：品红抠图、去地面阴影、裁剪/居中/底部对齐、统一画布、拼合 4 帧走路条与 128×128 地形图集，并写 `assets/sprites/manifest.json`。
-- `tools/build_walk_rig.py`：最终行走循环构建器（两个完整上半身 + 四相位腿部 + idle 头部锁定）；`tools/build_walk_puppet.py` 为通用工具函数。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
+- `tools/process_art.py`：品红抠图、去地面阴影、裁剪/居中/底部对齐、统一画布、拼合 8 帧走路条与 128×128 地形图集，并写 `assets/sprites/manifest.json`。
+- `tools/build_walk_rig.py`：8 帧行走循环构建器（单张接触姿态拆件重摆：躯干起伏 + 双臂摆动 + 双腿迈步 + 靴子跟随裤脚）；`tools/build_walk_puppet.py` 为通用工具函数。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
 - 风格提示词、精确尺寸和验收标准见 `ART_SPEC.md`；生成原图在 `art/raw/`，处理结果在 `assets/sprites/`、`assets/tiles/`、`assets/sprites/title_bg.png`。
-- 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 256×112（4×64×112）；敌人、金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
+- 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 512×112（8×64×112）；敌人、金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
 
-**行走循环修正（2026-12）**：初版 `player_walk.png` 的 4 帧存在朝向交替（后两帧朝左）、同一步伐重复和手臂不动的问题。现由 `tools/build_walk_rig.py` 从 4 个干净的 FLUX.2 参考姿态（`walk_nearback_ref`、`walkpose_b/f/h`）构建：上半身固定为两个完整姿态（带各自手臂，避免手臂脱节），下半身四相位从腰部锚定到同一骨盆中心 x=32，idle 头部逐帧锁定；每帧 64×112，12fps。`tools/verify_walk.py --four-phase` 和 `tests/walk_anim_test.tscn` 会检查头部锁定、脚底对齐、四相位差异、摆臂幅度与 AtlasTexture 契约；`tests/respawn_test.tscn` 额外验证每条命/每个检查点复活都落在地面。预览见 `art/captures/walk_cycle_v4.gif`，前后对比见 `art/captures/walk_fix_before_after.png`。
+**行走循环修正（2026-12）**：旧版 4 帧由独立 AI 姿态拼接，存在朝向交替、同一步伐重复、手臂脱节和腰胯接缝。现由 `tools/build_walk_rig.py` 从一张干净的 FLUX.2 侧视接触姿态（`walkpose_a_raw.png`）拆出可复用部件（头/躯干、近/远手臂、近/远裤腿、靴子），再按骨架重新摆姿：躯干/头部 1px 起伏，双臂绕肩前后摆动，双腿绕髋前后迈步，靴子跟随裤脚并保持贴地；每帧 64×112，14fps，共 8 帧。这样既避免了逐帧重画导致的画风漂移，也不是“上半身静止只滑靴子”。`tools/verify_walk.py` 和 `tests/walk_anim_test.tscn` 会检查 512×112、脚底贴地、8 帧互异、身体起伏、近/远手套摆幅、左右靴子步幅和手臂-腿对侧相位；`tests/respawn_test.tscn` 额外验证每条命/每个检查点复活都落在地面。预览见 `art/captures/walk_rig/walk_8f_preview.gif`，接触表见 `art/captures/walk_rig/walk_8f_contact_sheet.png`。
 
 > ComfyUI 里同时安装了 SDXL + ControlNet Union (OpenPose) + IPAdapter Plus，脚本为 `tools/controlnet_walk.py` / `tools/controlnet_walk_ipa.py`。ControlNet 能控制跨步位置，但当前模型规模下服装/背包/鞋尖仍不稳定，所以成品使用上面的 FLUX 参考姿态；ControlNet 管线保留为可选实验。
 
@@ -114,10 +114,9 @@ godot --headless --path . tests/pause_test.tscn        # 暂停覆盖层开/关
 godot --headless --path . tests/death_flow_test.tscn   # 死亡扣命/Game Over/重开/通关
 godot --headless --path . tests/enemy_test.tscn        # 敌人踩踏判定
 godot --headless --path . tests/item_test.tscn         # 金币/蘑菇/顶砖/破砖
-godot --headless --path . tests/walk_anim_test.tscn    # 行走 4 帧/头锁/地面线
+godot --headless --path . tests/walk_anim_test.tscn    # 行走 8 帧/512×112/地面线/身体起伏/摆臂摆腿
 godot --headless --path . tests/respawn_test.tscn      # 每条命/检查点复活落在地面
-godot --headless --path . tests/walk_anim_test.tscn    # 行走图 4 帧/头锁/地面线/动画帧数
-python3 tools/verify_walk.py --four-phase              # 行走图 4×64×112 四相位指标验收
+python3 tools/verify_walk.py                          # 行走图 8×64×112 步态/摆臂/摆腿验收
 godot --headless --path . tests/item_test.tscn         # 蘑菇/砖块/受伤缩小/得分
 # 真实渲染截图（需图形环境）
 godot --path . scenes/debug/capture.tscn -- 1
@@ -136,7 +135,7 @@ open build/SuperMarioPixelAdventure.zip
 
 ```bash
 "Super Mario- Pixel Adventure.app/Contents/MacOS/Super Mario- Pixel Adventure" --headless --asset-check
-# ASSET_CHECK walk (256, 112) hash=2972931372
+# ASSET_CHECK walk (512, 112) hash=2228540094
 ```
 
 ## 目录

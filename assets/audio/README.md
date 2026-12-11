@@ -86,4 +86,3 @@ Total: 18 cues, 13.34 MiB (mono 44.1 kHz / 16-bit).
 - Per-note ADSR envelopes; exponential decays; light vibrato on held notes
 - Seam-safe multi-tap echo on the lead (windowed to zero at the loop boundary)
 - Fixed random seeds -> byte-identical output on every run
-

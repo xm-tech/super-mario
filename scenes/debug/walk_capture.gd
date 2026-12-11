@@ -24,7 +24,7 @@ func _ready() -> void:
 	var sprite: AnimatedSprite2D = player.get_node("Sprite")
 	sprite.play("walk")
 	sprite.pause()
-	for i in 4:
+	for i in 8:
 		sprite.frame = i
 		await get_tree().create_timer(0.15).timeout
 		await RenderingServer.frame_post_draw

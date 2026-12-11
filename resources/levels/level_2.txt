@@ -6,12 +6,12 @@
 
 
 
-                        C                                                      CCC                                                                                        CCC       =
-                 CC                         CCC                                                       ???          CC                                                              ==
-                       ===                                     ==                                                        ===               =        =                             ===
-        B?B      ==          ?               =     M        =       =          b?b    ===        P                 bb         ?b?         ==        ==                  M        ====
-                                  P         = =            ==       ==                                                                   ===   ==   ===                         =====
-                                                          ===       ===                                                                 ====        ====            P          ======
+						C                                                      CCC                                                                                        CCC       =
+				 CC                         CCC                                                       ???          CC                                                              ==
+					   ===                                     ==                                                        ===               =        =                             ===
+		B?B      ==          ?               =     M        =       =          b?b    ===        P                 bb         ?b?         ==        ==                  M        ====
+								  P         = =            ==       ==                                                                   ===   ==   ===                         =====
+														  ===       ===                                                                 ====        ====            P          ======
    S        K                  G       H              K  ====       ====  G G                H              K G                     K  =====        =====   G G G             =======   F  T
 XXXXXXXXXXXXXXXX   XXXXXXXXXXXXXXXXXXXXXXXX    XXXXXXXXXXXXXXX   XXXXXXXXXXXXXXXXXXXX    XXXXXXXXXXXXXXXXXXXXXXXXX    XXXXXXXXXXXXXXXXXXXXXXXX   XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 DDDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD

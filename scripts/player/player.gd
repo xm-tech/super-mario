@@ -295,11 +295,11 @@ func _build_animations() -> void:
 		var sheet := load(walk_path) as Texture2D
 		if sheet != null:
 			frames.add_animation("walk")
-			frames.set_animation_speed("walk", 12.0)
+			frames.set_animation_speed("walk", 14.0)
 			frames.set_animation_loop("walk", true)
 			var frame_height := sheet.get_height()
-			var frame_width := sheet.get_width() / 4
-			for i in 4:
+			var frame_width := sheet.get_width() / 8
+			for i in 8:
 				var atlas := AtlasTexture.new()
 				atlas.atlas = sheet
 				atlas.region = Rect2(i * frame_width, 0, frame_width, frame_height)
