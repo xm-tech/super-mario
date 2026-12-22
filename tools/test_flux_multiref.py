@@ -7,8 +7,8 @@ ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOST=os.environ.get("COMFY_HOST","http://127.0.0.1:8188")
 
 PROMPT=("Two reference images are given: the first is the exact pixel-art plumber character, "
-        "the second is a colored OpenPose skeleton. Redraw the character in EXACTLY the skeleton pose: "
-        "left leg forward, right leg back, right arm swinging forward, left arm swinging back, "
+        "the second is a colored OpenPose skeleton. Redraw the character in EXACTLY the pose shown by the "
+        "skeleton, matching every limb position (which leg is straight/supporting and which knee is lifted), "
         "side view facing right, full body. Keep the same red cap, blue overalls, white gloves, brown boots, "
         "16-bit SNES pixel art, thick black outlines, flat colors, plain magenta background, no text.")
 NEG="text, watermark, multiple characters, extra limbs, head turned, front view, 3d, blurry, cropped"

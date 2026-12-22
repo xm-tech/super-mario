@@ -8,8 +8,8 @@ import requests
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def build(pose_name, ref_name, seed, width, height, steps, cfg, cn_strength, ipa_weight, prefix):
-    return {
+def build(pose_name, ref_name, seed, width, height, steps, cfg, cn_strength, ipa_weight, prefix, init_name=None, denoise=0.6):
+    graph = {
         "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "sd_xl_base_1.0.safetensors"}},
         "2": {"class_type": "CLIPTextEncode", "inputs": {"text": POSITIVE, "clip": ["1", 1]}},
         "3": {"class_type": "CLIPTextEncode", "inputs": {"text": NEGATIVE, "clip": ["1", 1]}},
@@ -29,10 +29,17 @@ def build(pose_name, ref_name, seed, width, height, steps, cfg, cn_strength, ipa
         "12": {"class_type": "KSampler", "inputs": {
             "model": ["6", 0], "positive": ["10", 0], "negative": ["10", 1],
             "latent_image": ["11", 0], "seed": seed, "steps": steps, "cfg": cfg,
-            "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": 1.0}},
+            "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": denoise}},
         "13": {"class_type": "VAEDecode", "inputs": {"samples": ["12", 0], "vae": ["1", 2]}},
         "14": {"class_type": "SaveImage", "inputs": {"images": ["13", 0], "filename_prefix": prefix}},
     }
+    if init_name:
+        # img2img: start from a known-good frame of the same character so the
+        # colours/proportions stay locked while ControlNet moves the pose.
+        graph["15"] = {"class_type": "LoadImage", "inputs": {"image": init_name}}
+        graph["16"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["15", 0], "vae": ["1", 2]}}
+        graph["12"]["inputs"]["latent_image"] = ["16", 0]
+    return graph
 
 
 def main():
@@ -47,16 +54,28 @@ def main():
     ap.add_argument("--ipa-weight", type=float, default=0.4)
     ap.add_argument("--ref", default="art/raw/ipa_ref.png")
     ap.add_argument("--outdir", default=os.path.join(ROOT, "art/raw/cn_walk_ipa"))
+    ap.add_argument("--init-dir", default="", help="dir with per-pose init frames; enables img2img")
+    ap.add_argument("--init-map", default="", help="pose=file.png,... overrides init per pose")
+    ap.add_argument("--denoise", type=float, default=0.6)
     args = ap.parse_args()
     ref = upload(os.path.join(ROOT, args.ref))
     names = {}
     for p in [x.strip() for x in args.poses.split(",") if x.strip()]:
         names[p] = upload(os.path.join(ROOT, f"art/raw/pose_ref/pose_{p}.png"))
+    init_map = {}
+    for item in [x.strip() for x in args.init_map.split(",") if x.strip()]:
+        k, v = item.split("=", 1)
+        init_map[k.strip()] = upload(os.path.join(ROOT, v.strip()))
     for seed in [int(s) for s in args.seeds.split(",") if s.strip()]:
         for pose in names:
             t0 = time.time()
+            init_name = init_map.get(pose)
+            if not init_name and args.init_dir:
+                cand = os.path.join(ROOT, args.init_dir, f"{pose}_{seed}.png")
+                if os.path.exists(cand):
+                    init_name = upload(cand)
             wf = build(names[pose], ref, seed, args.width, args.height, args.steps, args.cfg,
-                       args.cn_strength, args.ipa_weight, f"cnipa_{pose}_{seed}")
+                       args.cn_strength, args.ipa_weight, f"cnipa_{pose}_{seed}", init_name, args.denoise)
             imgs = run(wf)
             out = os.path.join(args.outdir, f"{pose}_{seed}.png")
             download(imgs[0], out)

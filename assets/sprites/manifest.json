@@ -1,16 +1,21 @@
 {
-  "generated_at": "2026-12-10T15:13:08.923391+00:00",
+  "generated_at": "2026-12-14T15:47:11.609867+00:00",
   "items": [
     {
       "path": "assets/sprites/player_walk.png",
       "size": [
-        512,
+        384,
         112
       ],
-      "source_prompt": "Built by tools/build_walk_rig.py from one FLUX contact pose; rigid upper body + sliding boots.",
-      "seed": null,
-      "raw": "art/raw/walkpose_a_raw.png",
-      "builder": "tools/build_walk_rig.py"
+      "source_prompt": "4 frames from FLUX.2 Klein multi-reference (idle sprite + OpenPose skeleton pose_a..d, seed 501); idle head + palette locked in post-process.",
+      "seed": 501,
+      "raw": [
+        "art/raw/mref_a_501.png",
+        "art/raw/mref_b_501.png",
+        "art/raw/mref_c_501.png",
+        "art/raw/mref_d_501.png"
+      ],
+      "builder": "tools/build_walk_from_flux.py"
     },
     {
       "path": "assets/sprites/player_idle.png",

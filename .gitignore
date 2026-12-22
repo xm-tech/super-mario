@@ -2,6 +2,9 @@
 .godot/
 .home/
 
+# Local ComfyUI working cache (model inputs/outputs/temp)
+.cache/
+
 # Export output (regenerate with export_presets.cfg)
 build/
 *.zip

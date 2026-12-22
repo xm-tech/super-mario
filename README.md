@@ -4,7 +4,7 @@
 
 ![Level 1](art/captures/capture_l1_start.png)
 
-![行走循环](art/captures/walk_rig/walk_12f_preview.gif)
+![行走循环](art/captures/walk_rig/walk_8f_preview.gif)
 
 | | |
 |---|---|
@@ -89,13 +89,16 @@ main_menu / level / win_screen / game_over
 - `tools/process_art.py`：品红抠图、去地面阴影、裁剪/居中/底部对齐、统一画布、拼合 128×128 地形图集，并写 `assets/sprites/manifest.json`。
 - `tools/blender_walk_ref.py`：Blender headless 生成侧视走路参考视频（48 帧、纯色关节球 + 2D IK），输出 `art/raw/walk_video/ref_walk.mp4` 与 `skeleton.json`。
 - `tools/extract_walk_motion.py`：用 OpenCV 从视频按颜色跟踪关节/肢体，输出 `art/processed/walk_motion.json`（12 个采样帧的髋角、肩角、起伏与抬脚高度）。
-- `tools/build_walk_video_rig.py`：复用 `tools/build_walk_rig.py` 的 Mario 拆件（头/躯干、近远手臂、近远裤腿、靴子），按视频提取的角度重新摆姿，生成 12 帧行走条。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
+- `tools/make_openpose_poses.py`：生成 4 张 OpenPose 行走骨架（`art/raw/pose_ref/pose_{a,b,c,d}.png`：接触/过渡/反向接触/反向过渡），作为 FLUX 多参考生成的动作约束。
+- 旧版行走工具（已停用，仅保留作参考）：`tools/build_walk_video_rig.py` 的视频动作迁移、`tools/walk_pose_skeletons.py` 的 8 相位骨架、`tools/controlnet_walk_ipa.py` 的 SDXL ControlNet 逐帧生成、`tools/build_walk_from_poses.py` 的 7 帧构建。
+- `tools/test_flux_multiref.py`：FLUX.2 Klein 4B 多参考生成器（参考 `assets/sprites/player_idle.png` + `art/raw/pose_ref/pose_{a,b,c,d}.png`），输出 `art/raw/mref_{a,b,c,d}_501.png`（1024×1024，MPS 约 10 分钟/帧）；需要本机 ComfyUI 运行在 `127.0.0.1:8188`。
+- `tools/build_walk_from_flux.py`：把 4 张 FLUX 行走帧确定性后处理：扣品红背景、按高度缩放到 112、放入 96×112 画布并按背带裤躯干均值水平对齐、按红帽位置贴回 idle 同款头部、把颜色统一映射到 idle/hurt/jump 联合色板（蓝色先做 0.80 绿通道色调匹配），输出 384×112 行走条与指标/预览。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
 - 风格提示词、精确尺寸和验收标准见 `ART_SPEC.md`；生成原图在 `art/raw/`，处理结果在 `assets/sprites/`、`assets/tiles/`、`assets/sprites/title_bg.png`。
-- 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 768×112（12×64×112）；敌人、金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
+- 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 384×112（4×96×112）；敌人、金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
 
-**行走循环修正（2026-12）**：旧版 4 帧由独立 AI 姿态拼接，存在朝向交替、同一步伐重复、手臂脱节和腰胯接缝；8 帧版仍靠正弦摆姿。现在改为**动作迁移**：Blender 参考视频给出自然的支撑/摆动时序与关节角，`extract_walk_motion.py` 解码视频、按颜色跟踪肢体端点并计算角度，`build_walk_video_rig.py` 用这些角度驱动固定的 Mario 拆件（头/躯干、近/远手臂、近/远裤腿、靴子），因此头部、躯干和腰胯只来自同一张画，不再逐帧重画或重新拼接。成品 12 帧、每帧 64×112、16fps；预览见 `art/captures/walk_rig/walk_12f_preview.gif`，游戏内接触表见 `art/captures/walk_seq/contact_in_game_12f.png`。
+**行走循环（2026-12）**：当前方案为 **FLUX.2 多参考 4 帧 + 确定性后处理**。`test_flux_multiref.py` 用 idle 角色图 + OpenPose 骨架（contact / passing / contact / passing）生成 4 张完整人物；`build_walk_from_flux.py` 负责统一高度、躯干对齐、锁定 idle 头部、把颜色统一到 idle/hurt/jump 联合色板。成品 **4 帧 × 96×112 = 384×112**，游戏内 8fps 播放（`player.gd` 按 4 帧切 sheet，`WALK_FRAMES = 4`）。行走帧宽 96 是为了容纳完整步幅；idle 仍是 64×112，两套图都按躯干中心对齐，切换动画时角色不位移、头部不变样。预览见 `art/captures/walk_rig/idle_vs_walk_4f.png`、`flux_walk_preview_8x.png`、`flux_walk_4f.gif`；指标见 `art/captures/walk_rig/flux_walk_metrics.json` 与 `art/captures/walk_metrics.json`。
 
-> ComfyUI 里同时安装了 SDXL + ControlNet Union (OpenPose) + IPAdapter Plus，脚本为 `tools/controlnet_walk.py` / `tools/controlnet_walk_ipa.py`。ControlNet 能控制跨步位置，但当前模型规模下服装/背包/鞋尖仍不稳定，所以成品使用上面的视频/拆件管线；ControlNet 管线保留为可选实验。
+> 旧方案（SDXL + ControlNet 7 帧、拆件摆姿 rig、视频动作迁移）已停用，历史截图留在 `art/captures/walk_rig/`，不再参与构建。
 
 > 美术为 AI 生成的同人像素风素材，风格在生成时锁定为 16-bit、粗描边、高饱和；个别素材可能存在透视/比例差异，已按“可用优先”处理。
 
@@ -116,9 +119,9 @@ godot --headless --path . tests/pause_test.tscn        # 暂停覆盖层开/关
 godot --headless --path . tests/death_flow_test.tscn   # 死亡扣命/Game Over/重开/通关
 godot --headless --path . tests/enemy_test.tscn        # 敌人踩踏判定
 godot --headless --path . tests/item_test.tscn         # 金币/蘑菇/顶砖/破砖
-godot --headless --path . tests/walk_anim_test.tscn    # 行走 12 帧/768×112/地面线/身体起伏/摆臂摆腿
+godot --headless --path . tests/walk_anim_test.tscn    # 行走 4 帧/384×112/头部一致/摆臂摆腿
 godot --headless --path . tests/respawn_test.tscn      # 每条命/检查点复活落在地面
-python3 tools/verify_walk.py                          # 行走图 12×64×112 步态/摆臂/摆腿验收
+python3 tools/verify_walk.py                          # 行走图 4×96×112 步态/摆臂/摆腿验收
 # 真实渲染截图（需图形环境）
 godot --path . scenes/debug/capture.tscn -- 1
 godot --path . scenes/debug/capture.tscn -- 2

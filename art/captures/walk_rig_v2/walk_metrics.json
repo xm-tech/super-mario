@@ -1,0 +1,72 @@
+{
+  "sheet": [
+    256,
+    112
+  ],
+  "frames": 4,
+  "fps": 8,
+  "frames_meta": [
+    {
+      "i": 0,
+      "bbox": [
+        8,
+        2,
+        58,
+        111
+      ],
+      "head_dy": 2,
+      "swing_lift": 0
+    },
+    {
+      "i": 1,
+      "bbox": [
+        12,
+        0,
+        53,
+        111
+      ],
+      "head_dy": 0,
+      "swing_lift": 7
+    },
+    {
+      "i": 2,
+      "bbox": [
+        12,
+        2,
+        53,
+        111
+      ],
+      "head_dy": 2,
+      "swing_lift": 0
+    },
+    {
+      "i": 3,
+      "bbox": [
+        12,
+        0,
+        53,
+        111
+      ],
+      "head_dy": 0,
+      "swing_lift": 7
+    }
+  ],
+  "parts": {
+    "glove_l": [
+      15,
+      19
+    ],
+    "glove_r": [
+      10,
+      21
+    ],
+    "boot_front": [
+      24,
+      13
+    ],
+    "boot_back": [
+      20,
+      14
+    ]
+  }
+}

@@ -22,6 +22,7 @@ const HURT_TIME := 0.35
 const INVINCIBLE_TIME := 1.8
 const DEATH_DELAY := 1.6
 const BIG_SCALE := 1.34
+const WALK_FRAMES := 4
 
 var state: State = State.NORMAL
 var is_big := false
@@ -295,11 +296,11 @@ func _build_animations() -> void:
 		var sheet := load(walk_path) as Texture2D
 		if sheet != null:
 			frames.add_animation("walk")
-			frames.set_animation_speed("walk", 16.0)
+			frames.set_animation_speed("walk", 8.0)
 			frames.set_animation_loop("walk", true)
 			var frame_height := sheet.get_height()
-			var frame_width := sheet.get_width() / 12
-			for i in 12:
+			var frame_width := sheet.get_width() / WALK_FRAMES
+			for i in WALK_FRAMES:
 				var atlas := AtlasTexture.new()
 				atlas.atlas = sheet
 				atlas.region = Rect2(i * frame_width, 0, frame_width, frame_height)

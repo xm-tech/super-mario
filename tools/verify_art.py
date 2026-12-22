@@ -10,7 +10,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 EXPECTED = {
-    "assets/sprites/player_walk.png": (768, 112),
+    "assets/sprites/player_walk.png": (384, 112),
     "assets/sprites/player_idle.png": (64, 112),
     "assets/sprites/player_jump.png": (64, 112),
     "assets/sprites/player_hurt.png": (64, 112),
@@ -92,8 +92,8 @@ def main():
         im = Image.open(wp).convert("RGBA")
         a = np.asarray(im.getchannel("A")) > 0
         ious = []
-        for i in range(7):
-            m1, m2 = a[:, i * 64:(i + 1) * 64], a[:, (i + 1) * 64:(i + 2) * 64]
+        for i in range(3):
+            m1, m2 = a[:, i * 96:(i + 1) * 96], a[:, (i + 1) * 96:(i + 2) * 96]
             inter = np.logical_and(m1, m2).sum()
             union = np.logical_or(m1, m2).sum()
             ious.append(round(float(inter / union), 3) if union else 0)

@@ -33,10 +33,10 @@ FONT_PATH = os.path.join(ROOT, "assets", "fonts", "PressStart2P-Regular.ttf")
 
 # id -> (output path, (w, h), mode, raw name, processing options)
 # mode: "sprite" (trim/fit/bottom), "tile" (center-square/fill 64), "scene" (plain resize),
-#       "strip" (8-frame walk), "atlas"
+#       "strip" (4-frame walk), "atlas"
 TARGETS = [
-    ("player_walk", "assets/sprites/player_walk.png", (512, 112), "strip",
-     "player_walk_raw.png", {}),
+    ("player_walk", "assets/sprites/player_walk.png", (384, 112), "strip",
+     "mref_a_501.png", {}),
     ("player_idle", "assets/sprites/player_idle.png", (64, 112), "sprite",
      "player_idle_raw.png", {}),
     ("player_jump", "assets/sprites/player_jump.png", (64, 112), "sprite",
@@ -493,9 +493,10 @@ def main():
             elif mode == "scene":
                 out = make_scene(raw_path, size, info)
             elif mode == "strip" and key == "player_walk":
-                from build_walk_rig import build_sheet as build_walk
-                out = build_walk()
-                info["builder"] = "tools/build_walk_rig.py"
+                from build_walk_from_flux import build as build_walk
+                res = build_walk()
+                out = res[0] if isinstance(res, tuple) else res
+                info["builder"] = "tools/build_walk_from_flux.py"
             elif mode == "strip":
                 out = make_strip(raw_path, size, info, frame_w=64, frame_h=112)
             elif mode == "atlas":
@@ -511,7 +512,7 @@ def main():
             info["magenta_pixels"] = mc
             info["alpha_coverage"] = alpha_coverage(out)
             if mode == "strip":
-                info["frame_iou"] = frame_iou(out, 64, 112)
+                info["frame_iou"] = frame_iou(out, 96, 112, 4)
             rec = {"path": out_path, "image": out, "info": info,
                    "bytes": os.path.getsize(out_path)}
             results[key] = rec
@@ -549,15 +550,16 @@ def main():
             "raw": rel(raw_p) if raw_p else None,
         }
         if key == "player_walk":
-            # 8-frame rig-built sheet: one contact pose, rigid upper body +
-            # sliding boots.  The legacy AI strip raw is kept only as history.
+            # 4-frame FLUX.2 reference sheet: the idle character is redrawn
+            # in four walk poses and post-processed to the idle/hurt/jump
+            # palette, so the walk cycle matches the idle artwork.
             entry = {
                 "path": rel_out,
                 "size": list(size),
-                "source_prompt": "Built by tools/build_walk_rig.py from one FLUX contact pose; rigid upper body + sliding boots.",
-                "seed": None,
-                "raw": rel(os.path.join(RAW, "walkpose_a_raw.png")),
-                "builder": "tools/build_walk_rig.py",
+                "source_prompt": "4 frames from FLUX.2 Klein multi-reference (idle sprite + OpenPose skeleton pose_a..d, seed 501); idle head + palette locked in post-process.",
+                "seed": 501,
+                "raw": [rel(os.path.join(RAW, f"mref_{p}_501.png")) for p in "abcd"],
+                "builder": "tools/build_walk_from_flux.py",
             }
         if mode == "atlas":
             entry["raw"] = [rel(os.path.join(RAW, n)) for n in opts["tiles"]]
