@@ -23,6 +23,11 @@ const INVINCIBLE_TIME := 1.8
 const DEATH_DELAY := 1.6
 const BIG_SCALE := 1.34
 const WALK_FRAMES := 8
+const SMALL_HEIGHT := 100.0
+const BIG_HEIGHT := 148.0
+const BODY_WIDTH := 40.0
+const HURT_WIDTH := 44.0
+const SPRITE_BASE_Y := -56.0
 
 var state: State = State.NORMAL
 var is_big := false
@@ -35,6 +40,7 @@ var _hurt_timer := 0.0
 var _invincible_timer := 0.0
 var _death_timer := 0.0
 var _death_emitted := false
+var _form_tween: Tween
 
 @onready var sprite: AnimatedSprite2D = $Sprite
 @onready var body_shape: CollisionShape2D = $CollisionShape2D
@@ -43,10 +49,23 @@ var _death_emitted := false
 
 func _ready() -> void:
 	add_to_group("player")
+	_make_shapes_local()
 	_build_animations()
 	sprite.play("idle")
 	hurtbox.area_entered.connect(_on_hurtbox_area_entered)
 	_debug_log_walk_asset()
+	_resize_for_form(true)
+
+
+func _make_shapes_local() -> void:
+	# The .tscn sub-resources are shared by every instance of the scene, so
+	# resizing one player's shape for BIG would leak into every later life.
+	# Give this instance its own copies before any form is applied.
+	if body_shape.shape != null:
+		body_shape.shape = body_shape.shape.duplicate()
+	var hurt_shape := hurtbox.get_child(0) as CollisionShape2D
+	if hurt_shape != null and hurt_shape.shape != null:
+		hurt_shape.shape = hurt_shape.shape.duplicate()
 
 
 func _debug_log_walk_asset() -> void:
@@ -194,6 +213,7 @@ func _on_hurtbox_area_entered(area: Area2D) -> void:
 
 func reset_for_spawn() -> void:
 	state = State.NORMAL
+	is_big = false
 	velocity = Vector2.ZERO
 	_death_timer = 0.0
 	_death_emitted = false
@@ -203,6 +223,7 @@ func reset_for_spawn() -> void:
 	_jump_buffer = 0.0
 	_jumped_this_frame = false
 	sprite.modulate = Color(1, 1, 1, 1)
+	_resize_for_form(true)
 	sprite.play("idle")
 
 
@@ -269,22 +290,29 @@ func freeze_for_win() -> void:
 	_play_anim("idle")
 
 
-func _resize_for_form() -> void:
-	var height := 148.0 if is_big else 100.0
+func _resize_for_form(instant: bool = false) -> void:
+	var height := BIG_HEIGHT if is_big else SMALL_HEIGHT
 	var rect := body_shape.shape as RectangleShape2D
 	if rect != null:
-		rect.size = Vector2(40.0, height)
+		rect.size = Vector2(BODY_WIDTH, height)
 	body_shape.position = Vector2(0.0, -height * 0.5)
 	var hurt_shape := hurtbox.get_child(0) as CollisionShape2D
 	if hurt_shape != null:
 		var hurt_rect := hurt_shape.shape as RectangleShape2D
 		if hurt_rect != null:
-			hurt_rect.size = Vector2(44.0, height + 4.0)
+			hurt_rect.size = Vector2(HURT_WIDTH, height + 4.0)
 		hurt_shape.position = Vector2(0.0, -height * 0.5)
 	var scale_factor := BIG_SCALE if is_big else 1.0
-	var tween := create_tween()
-	tween.tween_property(sprite, "scale", Vector2(scale_factor, scale_factor), 0.12)
-	sprite.position.y = -56.0 * scale_factor
+	var target_scale := Vector2(scale_factor, scale_factor)
+	if _form_tween != null and _form_tween.is_valid():
+		_form_tween.kill()
+	_form_tween = null
+	sprite.position = Vector2(0.0, SPRITE_BASE_Y * scale_factor)
+	if instant:
+		sprite.scale = target_scale
+		return
+	_form_tween = create_tween()
+	_form_tween.tween_property(sprite, "scale", target_scale, 0.12)
 
 
 func _level_up_effect() -> void:
