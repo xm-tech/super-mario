@@ -16,6 +16,9 @@ edit any `.gd`, `.tscn`, `.tres`, or `project.godot` files**. You own `art/`,
 - Post-processing MUST use the ComfyUI venv Python (has PIL 12 + numpy):
   `/Users/maxiongmiao/ComfyUI-Installs/ComfyUI/ComfyUI/.venv/bin/python`
 - System `python3` has NO PIL. Use `bash` + venv python for processing.
+- The hero is **not** produced by this pipeline: its anchor frame and two poses come
+  from the image model and the walk cycle from one MiniMax-H3-Max video
+  (768P, 5 s, first frame = last frame = the anchor frame). See "Hero rebuild" below.
 
 ## Style lock (use verbatim in every prompt)
 
@@ -28,9 +31,13 @@ no text, no watermark
 Hero description (repeat exactly whenever the hero appears):
 
 ```
-cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black
-mustache, side view, full body
+a young explorer adventurer, orange explorer hat with goggles pushed up on the brim, green scarf,
+teal jacket, dark slate-blue trousers, brown ankle boots, pale yellow fingerless gloves,
+clean-shaven face, side view, full body
 ```
+
+The hero is an **original** character. Never put a well-known character name, a franchise name or
+any existing sprite / retired character render into a prompt or into a reference image.
 
 Negative prompt for every sprite:
 `3d render, realistic, blurry, text, watermark, extra characters, drop shadow`
@@ -45,17 +52,17 @@ LANCZOS + light unsharp; do not leave soft photographic edges.
 
 | # | Output path | Size (px) | Content / prompt gist |
 |---|---|---|---|
-| 1 | `assets/sprites/player_walk.png` | 4 frames × **96×112** (384×112) | Built by `tools/build_walk_from_flux.py` from FLUX.2 multi-reference renders (`art/raw/mref_{a,b,c,d}_501.png`); every frame is a full drawing, idle head + palette locked; see "Walk cycle rebuild" below. |
-| 2 | `assets/sprites/player_idle.png` | **64×112** | same hero standing idle (from `art/raw/test_player.png` is an approved reference), 1024×1024 |
-| 3 | `assets/sprites/player_jump.png` | **64×112** | same hero jumping, fist up, legs tucked, 1024×1024 |
-| 4 | `assets/sprites/player_hurt.png` | **64×112** | same hero dizzy/knocked back (optional if time) |
+| 1 | `assets/sprites/player_walk.png` | 8 frames × **96×112** (768×112) | Built by `tools/build_hero_from_video.py` from one H3-Max first/last-frame walk video of the anchor frame (`art/raw/hero_video/h3_walk_20261223.mp4`); see "Hero rebuild" below. |
+| 2 | `assets/sprites/player_idle.png` | **64×112** | the anchor frame `art/raw/hero_anchor/anchor_1.png`, normalised by the same builder |
+| 3 | `assets/sprites/player_jump.png` | **64×112** | `art/raw/hero_anchor/jump_2.png` (image model, anchor frame as reference) |
+| 4 | `assets/sprites/player_hurt.png` | **64×112** | `art/raw/hero_anchor/hurt_2.png` (image model, anchor frame as reference) |
 | 5 | `assets/sprites/goomba.png` | **96×96** | brown mushroom-shaped grumpy walking enemy (approved reference `art/raw/test_goomba.png`), 1024×1024, remove ground shadow |
 | 6 | `assets/sprites/koopa.png` | **96×128** | green turtle enemy, yellow shell, red shoes, walking side view, 1024×1024 |
 | 7 | `assets/sprites/coin.png` | **48×64** | shiny gold coin with embossed star, front view, 512×512 |
 | 8 | `assets/sprites/mushroom.png` | **64×64** | red mushroom power-up with white spots and cute eyes, 512×512 |
 | 9 | `assets/sprites/block_question.png` | **64×64** | golden yellow ? block, beveled cube, front view, 512×512 |
-| 10 | `assets/sprites/block_brick.png` | **64×64** | orange-brown brick block, beveled edges, 512×512 |
-| 11 | `assets/sprites/block_used.png` | **64×64** | dull brown empty used block, 512×512 |
+| 10 | `assets/sprites/block_brick.png` | **64×64** | orange-brown brick block, beveled edges, front view, 512×512 |
+| 11 | `assets/sprites/block_used.png` | **64×64** | dull brown empty used block, beveled edges, front view, 512×512 |
 | 12 | `assets/sprites/pipe.png` | **128×192** | green warp pipe, metallic rim, vertical, full body, front view, 1024×1024 |
 | 13 | `assets/sprites/flag.png` | **96×72** | red triangular pennant flag with white circle emblem, 512×512 |
 | 14 | `assets/sprites/castle.png` | **384×320** | red-brick castle with black doorway and battlements, 1024×1024 |
@@ -63,11 +70,11 @@ LANCZOS + light unsharp; do not leave soft photographic edges.
 | 16 | `assets/sprites/hill.png` | **512×256** | rounded green hill with darker green spots, distant background, 1024×512 |
 | 17 | `assets/sprites/bush.png` | **256×128** | round green bush, 512×512 |
 | 18 | `assets/tiles/atlas_terrain.png` | **128×128** (2×2 of 64×64) | quadrants: TL grass-top ground, TR dirt, BL brick, BR stone. Generate 4 textures, downscale to 64, compose. Tiles must read as game tiles (flat, top-light). |
-| 19 | `assets/sprites/title_bg.png` | **1920×1080** | key art: the hero running across bright green hills, blue sky, clouds, golden ? block, dynamic, no text; generate 1280×720 then upscale |
+| 19 | `assets/sprites/title_bg.png` | **1920×1080** | key art: the hero running across bright green hills, blue sky, clouds, golden ? block, dynamic, no text. Shipped file: generated with the anchor frame as reference (`art/raw/hero_title/hero_title_bg.png`, 2720×1536), centre-cropped to 16:9 and resized to 1920×1080. |
 | 20 | `assets/sprites/coin_popup.png` | **32×48** | small gold coin for the block-pop effect (reuse #7 downscaled is fine) |
 
 Also generate (optional, only after the mandatory list is done):
-- `assets/sprites/player_big_walk.png` (4 × 96×160) and `player_big_idle.png` (96×160) — same hero but super/tall form. If skipped, the game scales the small art, which is acceptable.
+- `assets/sprites/player_big_walk.png` (8 × 96×160) and `player_big_idle.png` (96×160) — same hero but super/tall form. If skipped, the game scales the small art, which is acceptable.
 
 ## Processing rules
 
@@ -80,12 +87,10 @@ Also generate (optional, only after the mandatory list is done):
    ground shadow; it must be gone.
 3. Trim to alpha bbox, resize to target size preserving aspect, center horizontally,
    bottom-align vertically on the exact canvas.
-4. The walk sheet **is** assembled from four independently generated frames, each
-   driven by a fixed OpenPose skeleton with the idle sprite as an identity
-   reference. The 4×96×112 strip is built by `tools/build_walk_from_flux.py`
-   (see "Walk cycle rebuild" below): key the magenta background, scale to height
-   112, align the torso on a 96px canvas, stamp the idle head, and map colours
-   to the idle/hurt/jump palette.
+4. The hero sprites are built by `tools/build_hero_from_video.py` (see "Hero rebuild"
+   below) and must not be rebuilt by `tools/process_art.py`: every frame is keyed,
+   scaled by **face width** (never by bounding-box height), torso-centred, dropped on
+   the ground line, snapped to one 32-colour palette and given a uniform 1px outline.
 5. For `atlas_terrain.png`: render each of the 4 tiles to 64×64 and paste at
    (0,0),(64,0),(0,64),(64,64).
 6. Save PNG with `optimize=True`. Write `assets/sprites/manifest.json`:
@@ -100,34 +105,85 @@ Also generate (optional, only after the mandatory list is done):
 - [ ] Every mandatory path exists, is RGBA (sprites), and has the exact listed size.
 - [ ] No magenta pixels remain in any sprite (`python` check: count pixels with
 	  R>200,B>200,G<60 == 0).
-- [ ] Walk strip has 4 distinct consistent frames, no clipping, feet on the ground line.
+- [ ] Walk strip has 8 distinct consistent frames, no clipping, feet on the ground line,
+	  and passes the cross-frame consistency checks in `tools/verify_walk.py`.
 - [ ] Tiles look like a coherent set; atlas is exactly 128×128.
 - [ ] Contact sheet reviewed visually; report any asset you consider weak.
 - [ ] All raw generations kept under `art/raw/` with descriptive names.
 - [ ] Final message: list of files + sizes + any deviations + contact sheet path.
 
 Notes:
-- The approved style references are `art/raw/test_player.png` (hero idle),
-  `art/raw/test_player_sheet.png` (4-frame strip) and `art/raw/test_goomba.png`.
+- The only approved hero reference is the anchor frame `art/raw/hero_anchor/anchor_1.png`.
+  The retired character's raw generations (`art/raw/test_player*.png`, `art/raw/player_*_raw*.png`)
+  were removed during resource cleanup and are recoverable from git history; the retired sprites
+  (archived in `art/legacy_player/`) must never be used as a prompt input or a reference image.
 - Keep seeds fixed (1234) unless a prompt needs retries; record the seed used.
 - The lead's game expects exactly these paths; a missing file = missing texture in-game.
 - Frame-count changes must be updated together with the verifier and tests (player.gd / walk_anim_test.gd / verify_walk.py / verify_art.py / process_art.py).
 
+## Hero rebuild (2026-12)
 
-## Walk cycle rebuild (2026-12)
+The hero was rebuilt from scratch as an **original 16-bit explorer**. Reason: the image
+and video models refuse to render a well-known character, and the previous 4-frame walk
+sheet was assembled from four independent drawings, so head size, body ratio and head
+position drifted from frame to frame (the head slid ~7px sideways against the torso).
 
-History: the original AI sheet alternated facing direction and repeated one stride; a cut-out puppet (fixed upper body + sliding boots) was rejected as "robot / ice-skating"; a later SDXL + ControlNet 7-frame sheet still drifted from the idle art (red shirt, cyan overalls, smaller head, bloated boots). The current path is **FLUX.2 multi-reference 4 frames + deterministic post-process**:
+1. **Anchor frame** — the image model draws one original character on pure magenta
+   (`art/raw/hero_anchor/anchor_1.png`, 1024×1024, request in
+   `image-request-anchor.json`). It is the single identity source for everything else.
+2. **Static poses** — `jump_2.png` and `hurt_2.png` are drawn with the anchor frame as the
+   only reference image (`image-request-jump2.json`, `image-request-hurt2.json`).
+3. **Walk video** — one MiniMax-H3-Max task (768P, 5 s, `reference_type: first_frame`,
+   `input_image` = `last_frame_image` = the anchor frame, prompt in
+   `art/raw/hero_video/h3_prompt.txt`, task id in `art/raw/hero_video/h3_request.json`).
+   The character walks in place on the spot, fixed camera, magenta background, and ends on
+   the standing pose it started from, so the clip contains several complete cycles.
+4. **Deterministic post-process** — `tools/build_hero_from_video.py`:
+   - key the magenta background, keep the main components, crop to the alpha bbox;
+   - scale every frame by the **face width** (largest skin blob), never by bounding-box
+	 height, so the head-to-body ratio is identical in every frame;
+   - centre the teal jacket (torso) on the canvas and drop the feet on the ground line;
+   - snap every opaque colour onto one 32-colour palette built from idle/jump/hurt;
+   - paint the outermost 1px alpha ring with the palette's darkest colour;
+   - pick one walk cycle whose window is contiguous in original frame numbers, whose end
+	 pose matches its start pose, and which actually moves (a standing-still tail segment
+	 scores a near-perfect loop and would otherwise win); sample 8 evenly spaced phases.
+   Output is **8 frames × 96×112 = 768×112**.
+5. The Player plays the sheet at 14fps (`WALK_FRAMES = 8`, 96px slices). Idle stays
+   64×112; every sheet is torso-centred, so the character does not shift or change
+   appearance when switching to walk.
 
-1. `tools/make_openpose_poses.py` draws 4 OpenPose skeletons (contact / passing / opposite contact / opposite passing) to `art/raw/pose_ref/pose_{a,b,c,d}.png`.
-2. `tools/test_flux_multiref.py` renders each skeleton with FLUX.2 Klein 4B, using `assets/sprites/player_idle.png` + the skeleton as references (seed 501, 1024×1024) to `art/raw/mref_{a,b,c,d}_501.png`.
-3. `tools/build_walk_from_flux.py` keys out the magenta background, crops, scales to height 112, places each frame on a 96×112 canvas, aligns the torso by the overalls mean, stamps the exact idle head `(0,0,64,34)` at the red-cap position, pulls the overalls blue green channel down by 0.80, then snaps every opaque colour to the combined idle/hurt/jump palette. Output is **4 frames × 96×112 = 384×112**.
-4. The Player plays the sheet at 8fps (`WALK_FRAMES = 4`, 96px slices). Idle stays 64×112; both sheets are torso-centred, so the character does not shift or change appearance when switching to walk.
+The retired walk builders (`tools/build_walk_from_frames.py`, `tools/build_walk_from_flux.py`,
+`tools/build_walk_puppet.py`) are kept for reference only; they no longer produce shipped assets.
+The `tools/walk_experiments/` scratch scripts were removed during resource cleanup; recover them
+from git history if a reference implementation is needed.
 
 Verification:
-- `tools/verify_walk.py`: 4 frames, 384×112, feet on ground line, head height 0–6px bob, each frame has cap/shirt + overalls + boots + gloves, no pink background left, legs open/close ≥10px, boots travel ≥6px, arms swing ≥6px, all frames distinct.
-- `tests/walk_anim_test.tscn`: runtime contract for the Player animation (4 frames, 384×112, each frame reuses the idle head exactly, 96×112 atlas slices, speed ≥6fps, colour/stride checks).
+- `tools/verify_walk.py`: structure (768×112, 8 frames, feet on the ground line, 0–6px bob,
+  scarf + jacket + trousers + boots + gloves in every frame, no magenta left, every opaque
+  pixel on the idle/jump/hurt palette), gait (legs open/close ≥10px, each boot edge travels
+  ≥6px, glove centroid swings ≥6px, all frames distinct) **and** cross-frame consistency
+  (head width/height range ≤1px, head silhouette IoU ≥0.85 between any two frames and
+  against the idle head, torso centre range ≤1.5px, chest width range ≤4px, head-vs-torso
+  offset range ≤4px, alpha area CV ≤8%, adjacent-frame IoU in 0.30–0.97 including the loop,
+  no step deviating >0.15 from the median step).
+- `tests/walk_anim_test.tscn`: the same contract at runtime (8 frames, 768×112, 96×112 atlas
+  slices, speed ≥6fps, structure + gait + consistency + palette checks).
 - `tests/respawn_test.tscn`: every life/checkpoint respawn lands on solid ground.
 
-Preview: `art/captures/walk_rig/idle_vs_walk_4f.png`, `flux_walk_preview_8x.png`, `flux_walk_4f.gif`; metrics: `art/captures/walk_rig/flux_walk_metrics.json`, `art/captures/walk_metrics.json`.
+Preview: `art/captures/hero/walk_8f.gif`, `art/captures/hero/walk_8f_preview_8x.png`,
+`art/processed/hero/hero_preview_4x.png`; metrics: `art/processed/hero/hero_metrics.json`
+(builder) and `art/captures/walk_metrics.json` (verifier).
 
-Known limitations: the four FLUX drawings still differ slightly in limb shape and glove/boot shading; the idle head and palette are locked, but the body silhouette is not identical frame to frame. Pose b/d are generated from the same idle reference with the same seed.
+Known limitations: the head sways up to ~3.5px against the torso across the cycle (natural
+motion in the source clip, but above the 2px originally planned); at 330px/s the feet slide
+noticeably at 14fps — measured, not estimated: on the shipped sheet the planted foot retreats
+~11px per frame (18 video px per source frame × 0.1625 build scale × 3.625 source frames per
+sampled frame = 10.6px; re-measured on the sheet as 11.25px by sole tracking and 12px by
+template shift), so the drawn stride is ~85–90px per cycle against the 188.6px travelled per
+cycle at 14fps, i.e. roughly 55% of the travel is sliding. Matching the ground exactly needs
+~30fps (~47fps at the 520px/s run speed); `speed_scale` is proportional to speed, so the
+~2.2× mismatch is identical at every speed and cannot be fixed through it. 14fps is kept;
+the chest-width metric
+includes the swinging sleeves, so its range is ~3px rather than ~1px; the rear leg is drawn
+in a very dark shade in two frames.

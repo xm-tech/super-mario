@@ -4,7 +4,7 @@
 
 ![Level 1](art/captures/capture_l1_start.png)
 
-![行走循环](art/captures/walk_rig/walk_8f_preview.gif)
+![行走循环](art/captures/hero/walk_8f.gif)
 
 | | |
 |---|---|
@@ -52,10 +52,32 @@ godot --headless --path . --export-release "macOS" build/SuperMarioPixelAdventur
 
 ## 玩法内容
 
-- **1-1 草原**：问号块、砖块、金币、蘑菇、水管、板栗仔、检查点、阶梯、旗杆与城堡。
-- **1-2 黄昏**：更密集的深坑、金币阵、乌龟，节奏更快的“竞技型”第二关；通关后进入 COURSE CLEAR。
-- 生命 3 条，死亡扣命并从检查点复活；时间 300 秒；金币 100 枚 +1 命；大/小形态、受伤缩小、无敌闪烁、踩敌反弹、顶砖/破砖、旗杆按剩余时间加分。
+- **1-1 草原**（204 列，教学）：按"先教一个动作、再让它变难"排节拍——贴地金币与问号块 → 蘑菇与第一只板栗仔 → 2 格坑 → 1→2→3 阶梯 → 2 格/3 格水管 → 可站上去的砖平台 → 3 格坑 → 石台与悬空蘑菇块 → 砖块走廊 → 5 级阶梯与旗杆。**全程不需要助跑**。
+- **1-2 黄昏**（210 列，进阶）：把 1-1 学过的动作组合提速——**4 格助跑坑**、跨坑砖桥与桥上的乌龟、阶梯峡谷、三块平台跨 5 格坑、敌人走廊、5 格高塔（塔顶必须助跑跳到对面石台）、终点冲刺。**必须掌握助跑跳**。通关后进入 COURSE CLEAR。
+- 生命 3 条，死亡扣命并从检查点复活；时间 300 秒；金币 100 枚 +1 命（两关合计 123 枚，可达成）；大/小形态、受伤缩小、无敌闪烁、踩敌反弹、顶砖/破砖、旗杆按剩余时间加分。
 - 最高分写入 `user://save.cfg`，标题/结算界面显示。
+
+## 关卡设计门禁
+
+关卡是 `resources/levels/level_*.txt` 的 20 行 ASCII 地图，由 `tools/gen_levels.py` 生成。改关卡后必须过这几道检查：
+
+```bash
+python3 tools/gen_levels.py        # 重新生成（写盘后会回读校验，拒绝 tab）
+python3 tools/analyze_level.py     # 静态可达性 + 设计 lint，必须全部通过
+godot --headless --fixed-fps 60 --path . tests/level_data_test.tscn   # 地图/实体落位回归
+godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 关键跳跃在真实引擎里重放
+```
+
+`analyze_level.py` 用 `player.gd` 的真实常量做 60Hz 物理模拟，重建运行时碰撞世界（地块、?/M/b 方块、水管），对**小形态（100px）和大形态（148px）各跑一遍**，要求：终点可达、所有金币可吃、所有 ?/M 奖励块可顶、两个检查点可达、没有"进得去出不来"的软锁、无 lint 问题。它还会报出通关必须掌握的最难动作；起跳时身体已经悬空的跳跃会被单独记成 `walk+coyote` / `run+coyote`，不会混进普通跳跃里。
+
+`tests/level_jump_test.tscn` 补分析器的盲区：分析器是独立物理模型，而模型允许在平台边缘外侧起跳，容易把"必须走出边缘再按跳"当成普通跳跃。这个测试启动**真实关卡场景 + 真实玩家 + 真实输入**，把两关 13 个关键跳跃各按"走跳 → 贴边走跳 → 走跳+coyote → 助跑跳 → 贴边助跑跳 → 助跑+coyote"试一遍，报出每个跳跃真正需要的最低技巧，并要求它不超过关卡承诺的上限（1-1 为走跳，1-2 为助跑跳）。1-2 高塔的蘑菇块原本悬在塔顶正上方，就是这个测试发现的。
+
+地图按字符索引列，**行首空格是数据不是缩进**：编辑器把它转成 tab，整行就会左移、静默挪动关卡里所有物体（2026-12 验证期间就被外部编辑器这样改写过一回）。`scripts/resources/level_data.gd` 现在加载时把 tab 按 4 宽展开回空格并打警告，`tests/level_data_test.tscn` 断言 tab 版地图解析出的网格与原地图逐格相同；`.editorconfig` 把 `resources/levels/*.txt` 固定为空格缩进。仓库里的地图仍然必须是无 tab 的规范形式——`analyze_level.py` 的 lint 与 `level_data_test` 都会拒绝 tab。
+
+设计约束（由 `tests/physics_probe.tscn` 与 `tests/level_jump_test.tscn` 在引擎里实测）：单跳最高 **230px = 3.6 格**（4 格墙不可越过）；3 格坑走跳可过；**4 格坑要助跑跳，或者在坑沿前约 12px 内起跳的走跳**（窗口只有 2 帧左右，正常游玩需要助跑）；row 11 的方块净空 3 格（两种形态都能从下面走、能顶、不能站），row 12 的方块净空 2 格（能站、只有小形态能从下面走）；起跳点正上方不能悬方块。
+
+分析口径与重做前的完整问题清单见 [LEVEL_DESIGN_ANALYSIS.md](LEVEL_DESIGN_ANALYSIS.md)。
+
 
 ## 场景化架构
 
@@ -92,13 +114,18 @@ main_menu / level / win_screen / game_over
 - `tools/make_openpose_poses.py`：生成 4 张 OpenPose 行走骨架（`art/raw/pose_ref/pose_{a,b,c,d}.png`：接触/过渡/反向接触/反向过渡），作为 FLUX 多参考生成的动作约束。
 - 旧版行走工具（已停用，仅保留作参考）：`tools/build_walk_video_rig.py` 的视频动作迁移、`tools/walk_pose_skeletons.py` 的 8 相位骨架、`tools/controlnet_walk_ipa.py` 的 SDXL ControlNet 逐帧生成、`tools/build_walk_from_poses.py` 的 7 帧构建。
 - `tools/test_flux_multiref.py`：FLUX.2 Klein 4B 多参考生成器（参考 `assets/sprites/player_idle.png` + `art/raw/pose_ref/pose_{a,b,c,d}.png`），输出 `art/raw/mref_{a,b,c,d}_501.png`（1024×1024，MPS 约 10 分钟/帧）；需要本机 ComfyUI 运行在 `127.0.0.1:8188`。
-- `tools/build_walk_from_flux.py`：把 4 张 FLUX 行走帧确定性后处理：扣品红背景、按高度缩放到 112、放入 96×112 画布并按背带裤躯干均值水平对齐、按红帽位置贴回 idle 同款头部、把颜色统一映射到 idle/hurt/jump 联合色板（蓝色先做 0.80 绿通道色调匹配），输出 384×112 行走条与指标/预览。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
+- 上述旧步行工具的中间产物（`art/raw/walk_video/`、`art/raw/pose_ref/`、`art/raw/mref_*`、`art/raw/cn_walk*`、`art/processed/walk_motion.json`）已在资源清理中删除：git 跟踪过的部分可从历史恢复，其余需重跑对应脚本重新生成。
+- `tools/build_walk_from_frames.py`（**已停用**，旧角色 4 帧方案，仅保留作参考）：把 4 张 FLUX 行走帧确定性重做成 384×112 行走条：扣品红背景、按“下巴→脚底”长度缩放到与 idle 一致并让脚底贴画布底线、按背带裤躯干均值水平对齐、把 idle 头部固定贴回画布 `(16, 0)`（旧流程按生成图帽子位置贴头，头部会横向跳动约 8px）、清掉领口下的红球残留与零星杂点、身体统一 1px 描边、把颜色统一映射到 idle/hurt/jump 联合色板（蓝色先做 0.80 绿通道色调匹配），并用一个小求解器给每帧选一个横向系数（0.80–1.30），同时把躯干宽度极差压在 2.5px 内、把 alpha 面积变异系数压到最小（`--no-normalize-width` 可关闭）。输出 384×112 行走条与指标/预览。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
+- `tools/build_walk_from_flux.py`：旧版构建器，仅作历史参考，不再产出线上资产。
+- `tools/build_hero_from_video.py`：**当前主角构建器**。以原创探险家锚点帧（`art/raw/hero_anchor/anchor_1.png`）为唯一身份来源：idle 直接取自锚点帧，jump/hurt 取自以锚点帧为参考图生成的两张姿势图，walk 来自一段 H3-Max 首尾帧走路视频（`art/raw/hero_video/h3_walk_20261223.mp4`）。所有帧走同一条确定性管线：扣品红背景 → **按脸部宽度缩放**（不用包围盒高度，头身比逐帧恒定）→ 青色夹克（躯干）对齐画布中心、脚底贴底边 → 吸附到 idle/jump/hurt 的 32 色联合色板 → 统一 1px 外描边；走路帧在原始帧号上要求窗口连续、首尾姿势闭合且**必须真有运动**，均匀取 8 相位。输出 8 帧 × 96×112 = 768×112、指标 `hero_metrics.json` 与 4× 预览。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
 - 风格提示词、精确尺寸和验收标准见 `ART_SPEC.md`；生成原图在 `art/raw/`，处理结果在 `assets/sprites/`、`assets/tiles/`、`assets/sprites/title_bg.png`。
-- 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 384×112（4×96×112）；敌人、金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
+- 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 768×112（8×96×112）；敌人、金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
 
-**行走循环（2026-12）**：当前方案为 **FLUX.2 多参考 4 帧 + 确定性后处理**。`test_flux_multiref.py` 用 idle 角色图 + OpenPose 骨架（contact / passing / contact / passing）生成 4 张完整人物；`build_walk_from_flux.py` 负责统一高度、躯干对齐、锁定 idle 头部、把颜色统一到 idle/hurt/jump 联合色板。成品 **4 帧 × 96×112 = 384×112**，游戏内 8fps 播放（`player.gd` 按 4 帧切 sheet，`WALK_FRAMES = 4`）。行走帧宽 96 是为了容纳完整步幅；idle 仍是 64×112，两套图都按躯干中心对齐，切换动画时角色不位移、头部不变样。预览见 `art/captures/walk_rig/idle_vs_walk_4f.png`、`flux_walk_preview_8x.png`、`flux_walk_4f.gif`；指标见 `art/captures/walk_rig/flux_walk_metrics.json` 与 `art/captures/walk_metrics.json`。
+**主角重做（2026-12）**：主角已换成**原创 16-bit 探险家**（橙帽 + 护目镜、绿围巾、青色夹克、深灰蓝长裤、棕色短靴、浅黄露指手套）。原因是生成模型拒绝渲染知名角色，且旧 4 帧行走条由 4 张独立生成图拼成，头部尺寸、身体比例与头部位置逐帧漂移（头部相对躯干横向跳动约 7px）。当前方案为 **原创锚点帧 + H3-Max 首尾帧走路视频 + 确定性后处理**：`build_hero_from_video.py` 按脸部宽度缩放、躯干居中、脚底贴底、吸附 32 色联合色板、统一 1px 描边，并在视频里选出一个连续、闭合且真正有运动的周期，均匀取 8 相位。成品 **8 帧 × 96×112 = 768×112**，游戏内 14fps 播放（`player.gd` 按 8 帧切 sheet，`WALK_FRAMES = 8`）。idle 仍是 64×112，所有贴图按躯干中心对齐，切换动画时角色不位移。验收除步态断言外，包含跨帧一致性（头部宽高极差 ≤1px、头部轮廓 IoU ≥0.85、躯干中心极差 ≤1.5px、头部相对躯干摆幅 ≤4px、alpha 面积变异系数 ≤8%、相邻帧与闭环 IoU、统一色板、与 idle 头部的一致性）。预览见 `art/captures/hero/walk_8f.gif`、`art/captures/hero/walk_8f_preview_8x.png`；指标见 `art/processed/hero/hero_metrics.json` 与 `art/captures/walk_metrics.json`。旧角色贴图归档在 `art/legacy_player/`。
 
-> 旧方案（SDXL + ControlNet 7 帧、拆件摆姿 rig、视频动作迁移）已停用，历史截图留在 `art/captures/walk_rig/`，不再参与构建。
+> 视频模型路线早期用**旧角色**做锚点帧试过两次，都被服务端输出内容审核拦下（`1027 output new_sensitive`），没有产出视频；换成原创探险家锚点帧后一次成功（任务 `476897735365149`，768P，5 秒）。
+
+> 旧方案（SDXL + ControlNet 7 帧、拆件摆姿 rig、视频动作迁移）已停用，不再参与构建；其生成图、抽帧与历史截图（`art/raw/cn_walk*`、`art/raw/walk_video/`、`art/captures/walk_rig*/` 等）已在资源清理中删除，恢复方式见上方说明。
 
 > 美术为 AI 生成的同人像素风素材，风格在生成时锁定为 16-bit、粗描边、高饱和；个别素材可能存在透视/比例差异，已按“可用优先”处理。
 
@@ -119,13 +146,21 @@ godot --headless --path . tests/pause_test.tscn        # 暂停覆盖层开/关
 godot --headless --path . tests/death_flow_test.tscn   # 死亡扣命/Game Over/重开/通关
 godot --headless --path . tests/enemy_test.tscn        # 敌人踩踏判定
 godot --headless --path . tests/item_test.tscn         # 金币/蘑菇/顶砖/破砖
-godot --headless --path . tests/walk_anim_test.tscn    # 行走 4 帧/384×112/头部一致/摆臂摆腿
+godot --headless --path . tests/walk_anim_test.tscn    # 行走 8 帧/768×112/跨帧一致性/摆臂摆腿
 godot --headless --path . tests/respawn_test.tscn      # 每条命/检查点复活落在地面
-python3 tools/verify_walk.py                          # 行走图 4×96×112 步态/摆臂/摆腿验收
+godot --headless --path . tests/level_data_test.tscn   # 关卡 ASCII 无 tab、实体落在地图给的格子里
+godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 13 个关键跳跃在真实引擎里重放，报出最低技巧
+godot --headless --fixed-fps 60 --path . tests/physics_probe.tscn   # 跳跃包络/二段跳/coyote/墙与坑实测
+python3 tools/analyze_level.py                          # 关卡可达性与设计 lint（两种体型）
+
+/Users/maxiongmiao/ComfyUI-Installs/ComfyUI/ComfyUI/.venv/bin/python tools/verify_walk.py   # 行走图 8×96×112 步态/跨帧一致性验收
 # 真实渲染截图（需图形环境）
-godot --path . scenes/debug/capture.tscn -- 1
-godot --path . scenes/debug/capture.tscn -- 2
-godot --path . scenes/debug/ui_capture.tscn
+# 注意：project.godot 把窗口覆盖成 1280x720，不加 --resolution 时截图只有 1280x720；
+# 仓库里的 art/captures/*.png 均为 1920x1080，重截时务必带上下面这个参数。
+godot --resolution 1920x1080 --path . scenes/debug/capture.tscn -- 1
+godot --resolution 1920x1080 --path . scenes/debug/capture.tscn -- 2
+godot --resolution 1920x1080 --path . scenes/debug/ui_capture.tscn
+godot --resolution 1920x1080 --path . scenes/debug/walk_capture.tscn   # 逐帧导出行走 8 帧到 art/captures/walk_seq/
 ```
 
 ## 构建与版本校验
@@ -139,7 +174,7 @@ open build/SuperMarioPixelAdventure.zip
 
 ```bash
 "Super Mario- Pixel Adventure.app/Contents/MacOS/Super Mario- Pixel Adventure" --headless --asset-check
-# ASSET_CHECK walk (768, 112) hash=3921274850
+# ASSET_CHECK walk (768, 112) hash=3804255855
 ```
 
 ## 目录
@@ -157,6 +192,8 @@ ART_SPEC.md 美术规格与验收清单
 
 ## 已知限制
 
-- 大马里奥形态通过缩放小马里奥贴图实现（未单独生成大形态帧），近看比例略粗。
-- 1-2 的 4 格宽深坑需要按住加速跑起跳，属于有意提高的难度；普通步行跳不过去。
+- 变大形态通过缩放小形态贴图实现（未单独生成大形态帧），近看比例略粗。
+- 标题画面 `assets/sprites/title_bg.png` 已用新主角重做（原图 `art/raw/hero_title/hero_title_bg.png`，旧图归档在 `art/legacy_player/title_bg.png`）；按图像生成工具的规则我没有自行目视检查它。
+- 行走动画存在滑步（已实测，不是估算）：成品 8 帧里支撑脚每帧后退约 11px（源视频 29 帧周期内支撑脚每帧后退约 18 视频像素，按构建缩放 0.1625、每取样帧间隔 3.625 视频帧换算得 10.6px；成品图上用靴底最低行跟踪与脚部模板平移匹配复测为 11.25px / 12px），即画出来的步幅约 85–90px/周期；而 330px/s、14fps、8 帧/周期下每周期前进 188.6px，约 55% 的位移是滑出来的。完全贴地需约 30fps（跑步 520px/s 时约 47fps）；`speed_scale` 与速度成正比，滑步比例在任何速度下都是同一 ~2.2 倍，无法靠它修正。当前保留 14fps。
+- 1-2 的 4 格宽深坑按"助跑坑"设计：实测在坑沿前约 12px 内起跳的走跳也能过，但窗口只有 2 帧左右，正常游玩需要按住加速跑。
 - 引擎首次启动会重新导入资源，耗时数秒；WAV 采用 Godot 默认 QOA 压缩，听感与源文件略有差异。
