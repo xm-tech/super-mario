@@ -1,11 +1,12 @@
-# The level maps are character grids: the leading spaces of a row are data, not
-# indentation. An editor that turns them into tabs shifts every indented row to
-# the left and silently moves every object in the level. The game now expands
-# tabs back to tab stops (scripts/resources/level_data.gd), but the maps in the
-# repository stay on spaces so the tooling and the files agree.
+# The level maps are character grids indexed by column, so whitespace in them
+# would be data. They are written with an explicit empty character (".") and no
+# whitespace at all, which leaves an editor nothing to reformat: no indentation
+# to convert to tabs, no trailing whitespace to trim. These settings only ask an
+# editor not to add whitespace back: a stray trailing space is trimmed, and the
+# file keeps the final newline the generator writes.
 
 [resources/levels/*.txt]
 indent_style = space
 indent_size = 4
-trim_trailing_whitespace = false
-insert_final_newline = false
+trim_trailing_whitespace = true
+insert_final_newline = true

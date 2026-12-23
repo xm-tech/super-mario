@@ -62,7 +62,7 @@ godot --headless --path . --export-release "macOS" build/SuperMarioPixelAdventur
 关卡是 `resources/levels/level_*.txt` 的 20 行 ASCII 地图，由 `tools/gen_levels.py` 生成。改关卡后必须过这几道检查：
 
 ```bash
-python3 tools/gen_levels.py        # 重新生成（写盘后会回读校验，拒绝 tab）
+python3 tools/gen_levels.py        # 重新生成（写盘后会回读校验，拒绝空格与 tab）
 python3 tools/analyze_level.py     # 静态可达性 + 设计 lint，必须全部通过
 godot --headless --fixed-fps 60 --path . tests/level_data_test.tscn   # 地图/实体落位回归
 godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 关键跳跃在真实引擎里重放
@@ -72,7 +72,9 @@ godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 关键�
 
 `tests/level_jump_test.tscn` 补分析器的盲区：分析器是独立物理模型，而模型允许在平台边缘外侧起跳，容易把"必须走出边缘再按跳"当成普通跳跃。这个测试启动**真实关卡场景 + 真实玩家 + 真实输入**，把两关 13 个关键跳跃各按"走跳 → 贴边走跳 → 走跳+coyote → 助跑跳 → 贴边助跑跳 → 助跑+coyote"试一遍，报出每个跳跃真正需要的最低技巧，并要求它不超过关卡承诺的上限（1-1 为走跳，1-2 为助跑跳）。1-2 高塔的蘑菇块原本悬在塔顶正上方，就是这个测试发现的。
 
-地图按字符索引列，**行首空格是数据不是缩进**：编辑器把它转成 tab，整行就会左移、静默挪动关卡里所有物体（2026-12 验证期间就被外部编辑器这样改写过一回）。`scripts/resources/level_data.gd` 现在加载时把 tab 按 4 宽展开回空格并打警告，`tests/level_data_test.tscn` 断言 tab 版地图解析出的网格与原地图逐格相同；`.editorconfig` 把 `resources/levels/*.txt` 固定为空格缩进。仓库里的地图仍然必须是无 tab 的规范形式——`analyze_level.py` 的 lint 与 `level_data_test` 都会拒绝 tab。
+地图按字符索引列，**空格子写成显式字符 `.`，整张地图不含任何空白**：没有行首缩进可被转成 tab，也没有行尾空白可被裁掉，所以任何编辑器格式化都改不动网格。空格表示空格子的旧格式仍然能加载——`scripts/resources/level_data.gd` 在 `parse_text()` 里把 `.` 归一化成空格，内存里的表示不变，tab 仍按 4 宽展开并打警告作为兜底。`tests/level_data_test.tscn` 断言地图文件里既没有 tab 也没有空格、每行都是满宽，并断言旧格式副本与被 tab 化的副本都解析出同一张网格；`analyze_level.py` 的 lint 把空格和 tab 都列为错误。
+
+改动始于 2026-12：地图原本用行首空格表示空格子，外部编辑器（当时机器上只有 VS Code 在运行）先后三次把前导空格改写成 tab，静默挪动了关卡里所有物体。前两轮只做了检测与加载器兜底，文件仍会被改写；第三轮才把空白从格式里彻底去掉。完整过程见 [LEVEL_DESIGN_ANALYSIS.md](LEVEL_DESIGN_ANALYSIS.md)。
 
 设计约束（由 `tests/physics_probe.tscn` 与 `tests/level_jump_test.tscn` 在引擎里实测）：单跳最高 **230px = 3.6 格**（4 格墙不可越过）；3 格坑走跳可过；**4 格坑要助跑跳，或者在坑沿前约 12px 内起跳的走跳**（窗口只有 2 帧左右，正常游玩需要助跑）；row 11 的方块净空 3 格（两种形态都能从下面走、能顶、不能站），row 12 的方块净空 2 格（能站、只有小形态能从下面走）；起跳点正上方不能悬方块。
 
@@ -148,7 +150,7 @@ godot --headless --path . tests/enemy_test.tscn        # 敌人踩踏判定
 godot --headless --path . tests/item_test.tscn         # 金币/蘑菇/顶砖/破砖
 godot --headless --path . tests/walk_anim_test.tscn    # 行走 8 帧/768×112/跨帧一致性/摆臂摆腿
 godot --headless --path . tests/respawn_test.tscn      # 每条命/检查点复活落在地面
-godot --headless --path . tests/level_data_test.tscn   # 关卡 ASCII 无 tab、实体落在地图给的格子里
+godot --headless --path . tests/level_data_test.tscn   # 关卡 ASCII 无空白、满宽、实体落在地图给的格子里
 godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 13 个关键跳跃在真实引擎里重放，报出最低技巧
 godot --headless --fixed-fps 60 --path . tests/physics_probe.tscn   # 跳跃包络/二段跳/coyote/墙与坑实测
 python3 tools/analyze_level.py                          # 关卡可达性与设计 lint（两种体型）

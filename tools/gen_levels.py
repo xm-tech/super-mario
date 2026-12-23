@@ -2,7 +2,7 @@
 """Generates the ASCII level maps used by res://scenes/levels/level.tscn.
 
 Legend (see scripts/resources/level_data.gd):
-  space empty   X ground(grass top)   D dirt   B brick tile   = stone tile
+  . empty       X ground(grass top)   D dirt   B brick tile   = stone tile
   ? coin block  M mushroom block      b breakable brick block
   P pipe        G goomba   K koopa    C coin   S player start
   F goal        H checkpoint          T castle
@@ -35,17 +35,25 @@ ROWS = 20
 GROUND_ROW = 15
 OUT = Path(__file__).resolve().parent.parent / "resources" / "levels"
 
+# An empty cell is written as an explicit character, never as a space. The game
+# indexes columns by character, so a row that starts with whitespace is one
+# editor's "convert indentation to tabs" away from silently moving every object
+# in the level, and a row that ends with whitespace is one "trim trailing
+# whitespace" away from being shortened. A map with no whitespace at all gives
+# an editor nothing to mangle.
+EMPTY = "."
+
 
 class Grid:
     def __init__(self, width: int) -> None:
         self.width = width
-        self.rows = [[" "] * width for _ in range(ROWS)]
+        self.rows = [[EMPTY] * width for _ in range(ROWS)]
 
     # --- primitives ---------------------------------------------------------
     def put(self, x: int, y: int, ch: str) -> None:
         if not (0 <= x < self.width and 0 <= y < ROWS):
             raise ValueError(f"({x},{y}) is outside the {self.width}x{ROWS} map")
-        if self.rows[y][x] != " ":
+        if self.rows[y][x] != EMPTY:
             raise ValueError(f"({x},{y}) already holds {self.rows[y][x]!r}, cannot place {ch!r}")
         self.rows[y][x] = ch
 
@@ -58,7 +66,7 @@ class Grid:
     def pit(self, x0: int, x1: int) -> None:
         for x in range(x0, x1):
             for y in range(GROUND_ROW, ROWS):
-                self.rows[y][x] = " "
+                self.rows[y][x] = EMPTY
 
     # --- entities -----------------------------------------------------------
     def start(self, x: int) -> None:
@@ -69,7 +77,7 @@ class Grid:
 
     def block_row(self, x: int, row: int, pattern: str) -> None:
         for i, ch in enumerate(pattern):
-            if ch != " ":
+            if ch not in (" ", EMPTY):
                 self.block(x + i, row, ch)
 
     def pipe(self, x: int, height: int) -> None:
@@ -79,7 +87,7 @@ class Grid:
         top = GROUND_ROW - height
         for column in (x, x + 1):
             for y in range(top, GROUND_ROW):
-                if self.rows[y][column] != " ":
+                if self.rows[y][column] != EMPTY:
                     raise ValueError(f"pipe at ({x},{top}) overlaps {self.rows[y][column]!r} at ({column},{y})")
         self.put(x, top, "P")
 
@@ -118,7 +126,9 @@ class Grid:
 
     # --- output -------------------------------------------------------------
     def render(self) -> str:
-        return "\n".join("".join(row).rstrip() for row in self.rows) + "\n"
+        # Every row is written at full width. There is nothing to rstrip: an
+        # empty cell is EMPTY, so no row has trailing whitespace either.
+        return "\n".join("".join(row) for row in self.rows) + "\n"
 
 
 # ---------------------------------------------------------------------------
@@ -310,12 +320,14 @@ def main() -> None:
         text = grid.render()
         if "\t" in text:
             raise SystemExit(f"{name}: refusing to write a map containing tabs")
+        if " " in text:
+            raise SystemExit(f"{name}: refusing to write a map containing spaces")
         path = OUT / f"{name}.txt"
         path.write_text(text)
-        # the game indexes columns by character, so any editor that turns the
-        # leading spaces into tabs silently moves every object in the level
+        # the game indexes columns by character, so the file on disk has to be
+        # byte-for-byte the generated grid: no editor may reformat it
         written = path.read_text()
-        if written != text or "\t" in written:
+        if written != text or "\t" in written or " " in written:
             raise SystemExit(f"{name}: the file on disk does not match the generated map")
         print(f"{name}: {len(text.splitlines())} rows, width {grid.width}, {len(text)} bytes")
 

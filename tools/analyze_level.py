@@ -75,6 +75,9 @@ DEATH_Y = 1500.0
 
 SOLID_TILE_CHARS = "XD=B"
 BLOCK_CHARS = "?Mb"
+ENTITY_CHARS = "PGKCSHFT"
+# Every character a map may contain; anything else is a corrupted cell.
+KNOWN_CHARS = SOLID_TILE_CHARS + BLOCK_CHARS + ENTITY_CHARS
 
 TIERS = ["walk", "drop", "hop", "walk+coyote", "run-jump", "run+coyote"]
 TIER_COST = {name: i for i, name in enumerate(TIERS)}
@@ -95,10 +98,18 @@ class Rect:
 
 
 class Level:
+    # An empty cell is written as an explicit character in the map files, so a
+    # row never starts or ends with whitespace. The older format used a space;
+    # both are accepted here, anything else is an unknown cell.
+    EMPTY_CHARS = (" ", ".")
+
     def __init__(self, path: Path):
         self.path = path
-        self.raw = path.read_text()
+        # utf-8-sig so a BOM cannot end up as an unknown cell in row 0: Godot
+        # strips it when decoding, and the analysis has to see the same map.
+        self.raw = path.read_text(encoding="utf-8-sig")
         self.tabs = self.raw.count("\t")
+        self.spaces = self.raw.count(" ")
         rows = [line.rstrip("\r") for line in self.raw.split("\n")]
         while rows and not rows[-1].strip():
             rows.pop()
@@ -109,7 +120,7 @@ class Level:
         self.cells: dict[tuple[int, int], str] = {}
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
-                if ch != " ":
+                if ch not in self.EMPTY_CHARS:
                     self.cells[(x, y)] = ch
 
         self.rects: list[Rect] = []
@@ -514,6 +525,24 @@ def lint(level: Level) -> list[str]:
         problems.append(
             f"file contains {level.tabs} TAB characters: LevelData indexes columns by character, "
             "so every row with leading whitespace is shifted at runtime"
+        )
+    if level.spaces:
+        problems.append(
+            f"file contains {level.spaces} SPACE characters: an empty cell must be written as '.', "
+            "so that no editor can turn a row's leading cells into indentation or trim its trailing ones"
+        )
+    ragged = [y for y, row in enumerate(level.rows) if len(row) != level.width]
+    if ragged:
+        problems.append(
+            f"{len(ragged)} row(s) are not {level.width} columns wide (first: row {ragged[0]}): "
+            "a shortened row silently drops everything after the cut"
+        )
+    unknown = sorted({(ch, x, y) for (x, y), ch in level.cells.items() if ch not in KNOWN_CHARS})
+    if unknown:
+        ch, x, y = unknown[0]
+        problems.append(
+            f"{len(unknown)} cell(s) hold a character outside the legend (first: {ch!r} at ({x},{y})): "
+            f"known characters are {KNOWN_CHARS}"
         )
     for (x, y), ch in sorted(level.cells.items()):
         if ch in "CGKHFS" and level.solid(x, y):

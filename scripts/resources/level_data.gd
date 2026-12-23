@@ -7,6 +7,12 @@ const GROUND_ROW := 15
 
 const TILE_CHARS := "XD=B"
 const SOLID_CHARS := "XD=B"
+## Empty cells are written as this character in the map files, so a row never
+## starts or ends with whitespace and no editor can reformat it.
+const EMPTY_CHAR := "."
+## In memory an empty cell is a space. Legacy maps that used spaces on disk load
+## unchanged, so nothing downstream has to know which format a map arrived in.
+const LEGACY_EMPTY_CHAR := " "
 ## Tab stop used when a map arrives with tabs instead of leading spaces.
 const TAB_WIDTH := 4
 const LEVEL_PATHS := {
@@ -29,23 +35,34 @@ func load_level(index: int) -> Error:
 	return OK
 
 
-## Parses a map. The map is indexed by character, so the leading spaces of a row
-## are data: an editor that turns them into tabs would shift every indented row
-## to the left and silently move every object in the level. Tabs are therefore
-## expanded back to the next multiple of TAB_WIDTH, with a warning, instead of
-## being counted as one column each.
+## Parses a map. The map is indexed by character, so the leading cells of a row
+## are data: an editor that turned them into tabs would shift every indented row
+## to the left and silently move every object in the level. Maps are therefore
+## written with an explicit empty character (EMPTY_CHAR) and no whitespace at
+## all, which gives an editor nothing to reformat. As a safety net for maps
+## written in the older format, tabs are still expanded back to tab stops with
+## a warning, and every empty character is normalised to a space.
 func parse_text(text: String, source: String = "") -> void:
 	var tabs := text.count("\t")
 	if tabs > 0:
 		push_warning(
 			"LevelData: %s contains %d TAB characters; expanding them with tab stops of %d. "
 			% [source if source != "" else "map", tabs, TAB_WIDTH]
-			+ "Regenerate it with tools/gen_levels.py to get the map back to spaces."
+			+ "Regenerate it with tools/gen_levels.py to get the map back to its canonical form."
 		)
 		text = _expand_tabs(text)
+	# A canonical map has no whitespace at all and a legacy one has spaces but
+	# no EMPTY_CHAR. Both means something inserted whitespace into a canonical
+	# map, which shifts every row it touches by one column per character.
+	if text.contains(EMPTY_CHAR) and text.contains(LEGACY_EMPTY_CHAR):
+		push_warning(
+			"LevelData: %s mixes '%s' and space as empty cells; a row with leading whitespace is "
+			% [source if source != "" else "map", EMPTY_CHAR]
+			+ "shifted at runtime. Regenerate it with tools/gen_levels.py."
+		)
 	_rows = PackedStringArray()
 	for line in text.split("\n"):
-		_rows.append(line.rstrip("\r"))
+		_rows.append(line.rstrip("\r").replace(EMPTY_CHAR, LEGACY_EMPTY_CHAR))
 	while not _rows.is_empty() and _rows[_rows.size() - 1].strip_edges().is_empty():
 		_rows.remove_at(_rows.size() - 1)
 	height = _rows.size()
