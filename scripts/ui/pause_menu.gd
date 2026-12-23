@@ -49,7 +49,7 @@ func _restart() -> void:
 	get_tree().paused = false
 	AudioManager.unduck_music()
 	GameState.time_left = GameState.LEVEL_TIME
-	Transition.change_scene(GameState.LEVEL_SCENE)
+	Transition.change_scene(GameState.level_scene_path())
 
 
 func _quit_to_menu() -> void:

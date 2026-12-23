@@ -6,10 +6,11 @@ signal coins_changed(value: int)
 signal lives_changed(value: int)
 signal time_changed(value: float)
 
-const LEVEL_COUNT := 2
+## Highest res://scenes/levels/level_<N>.tscn number, scanned at startup so
+## adding a level never needs a code change here.
+var LEVEL_COUNT := 1
 const STARTING_LIVES := 3
 const LEVEL_TIME := 300.0
-const LEVEL_SCENE := "res://scenes/levels/level.tscn"
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const WIN_SCENE := "res://scenes/ui/win_screen.tscn"
 const GAME_OVER_SCENE := "res://scenes/ui/game_over.tscn"
@@ -26,9 +27,27 @@ var checkpoint_active := false
 var run_active := false
 
 
+func _init() -> void:
+	LEVEL_COUNT = _scan_level_count()
+
+
 func _ready() -> void:
 	_load_high_score()
 	_asset_check()
+
+
+static func _scan_level_count() -> int:
+	var highest := 0
+	var dir := DirAccess.open("res://scenes/levels")
+	if dir != null:
+		for file_name in dir.get_files():
+			var clean := file_name.trim_suffix(".remap")
+			if not clean.begins_with("level_") or not clean.ends_with(".tscn"):
+				continue
+			var number_text := clean.substr("level_".length(), clean.length() - "level_".length() - ".tscn".length())
+			if number_text.is_valid_int():
+				highest = maxi(highest, int(number_text))
+	return maxi(highest, 1)
 
 
 func start_new_game() -> void:
@@ -44,7 +63,7 @@ func start_new_game() -> void:
 	coins_changed.emit(coins)
 	lives_changed.emit(lives)
 	time_changed.emit(time_left)
-	Transition.change_scene(LEVEL_SCENE)
+	Transition.change_scene(level_scene_path())
 
 
 func add_score(points: int) -> void:
@@ -90,7 +109,7 @@ func level_complete() -> void:
 		checkpoint_x = -1.0
 		checkpoint_active = false
 		time_left = LEVEL_TIME
-		Transition.change_scene(LEVEL_SCENE)
+		Transition.change_scene(level_scene_path())
 	else:
 		_save_high_score()
 		run_active = false
@@ -105,7 +124,7 @@ func player_died() -> void:
 		Transition.change_scene(GAME_OVER_SCENE)
 	else:
 		time_left = LEVEL_TIME
-		Transition.change_scene(LEVEL_SCENE)
+		Transition.change_scene(level_scene_path())
 
 
 func quit_to_menu() -> void:
@@ -117,6 +136,11 @@ func quit_to_menu() -> void:
 func level_name(index: int = -1) -> String:
 	var i := index if index >= 0 else level_index
 	return "1-%d" % i
+
+
+func level_scene_path(index: int = -1) -> String:
+	var i := clampi(index if index >= 0 else level_index, 1, LEVEL_COUNT)
+	return "res://scenes/levels/level_%d.tscn" % i
 
 
 func _asset_check() -> void:

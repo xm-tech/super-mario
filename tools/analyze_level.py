@@ -35,16 +35,22 @@ Model notes
   assumed), which keeps the analysis conservative.
 * Only one jump per airtime is modelled, matching the fixed player (the old
   coyote refill that allowed a second jump in mid-air is gone).
+* Player physics and grid constants are not hardcoded here: they are read from
+  resources/levels/physics_constants.json (generated from the game by
+  tools/export_physics_constants.gd), so the model cannot drift from
+  scripts/player/player.gd.
 
 Usage:
     python3 tools/analyze_level.py                 # both shipped levels
     python3 tools/analyze_level.py 1               # one level
     python3 tools/analyze_level.py --file a.txt    # any level file
     python3 tools/analyze_level.py --json out.json
+    python3 tools/analyze_level.py --constants path/to/physics_constants.json
 """
 from __future__ import annotations
 
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -53,31 +59,100 @@ ROOT = Path(__file__).resolve().parent.parent
 LEVEL_DIR = ROOT / "resources" / "levels"
 
 # --- constants mirrored from the game -----------------------------------------
-TILE = 64
-GROUND_ROW = 15
 DT = 1.0 / 60.0
 
-WALK_SPEED = 330.0
-RUN_SPEED = 520.0
-GROUND_ACCEL = 2600.0
-AIR_ACCEL = 1800.0
-FRICTION = 3200.0
-JUMP_VELOCITY = -1280.0
-GRAVITY = 3400.0
-MAX_FALL = 1500.0
-COYOTE_TIME = 0.1
-JUMP_BUFFER = 0.12
+# Physics / geometry constants live in resources/levels/physics_constants.json
+# (exported from scripts/player/player.gd by tools/export_physics_constants.gd).
+# JSON key -> module-level name. The names below are populated by
+# load_constants() before any analysis runs.
+DEFAULT_CONSTANTS_PATH = LEVEL_DIR / "physics_constants.json"
 
-BODY_W = 40.0
-BODY_H_SMALL = 100.0
-BODY_H_BIG = 148.0
-DEATH_Y = 1500.0
+CONSTANTS_KEYS = {
+    "walk_speed": "WALK_SPEED",
+    "run_speed": "RUN_SPEED",
+    "ground_accel": "GROUND_ACCEL",
+    "air_accel": "AIR_ACCEL",
+    "friction": "FRICTION",
+    "jump_velocity": "JUMP_VELOCITY",
+    "spring_velocity": "SPRING_VELOCITY",
+    "gravity": "GRAVITY",
+    "max_fall": "MAX_FALL",
+    "coyote_time": "COYOTE_TIME",
+    "jump_buffer": "JUMP_BUFFER",
+    "body_width": "BODY_W",
+    "body_height_small": "BODY_H_SMALL",
+    "body_height_big": "BODY_H_BIG",
+    "tile": "TILE",
+    "ground_row": "GROUND_ROW",
+    "death_y": "DEATH_Y",
+}
+
+# Placeholders so the module-level names always exist; load_constants() fills
+# them in from the JSON file.
+TILE = GROUND_ROW = 0
+WALK_SPEED = RUN_SPEED = GROUND_ACCEL = AIR_ACCEL = FRICTION = 0.0
+JUMP_VELOCITY = SPRING_VELOCITY = GRAVITY = MAX_FALL = COYOTE_TIME = JUMP_BUFFER = 0.0
+BODY_W = BODY_H_SMALL = BODY_H_BIG = DEATH_Y = 0.0
+
+
+class ConstantsError(Exception):
+    """The physics constants file is missing or malformed."""
+
+
+def load_constants(path: Path | None = None) -> None:
+    """Populate the module-level constants from the JSON file at *path*."""
+    global TILE, GROUND_ROW
+    global WALK_SPEED, RUN_SPEED, GROUND_ACCEL, AIR_ACCEL, FRICTION
+    global JUMP_VELOCITY, SPRING_VELOCITY, GRAVITY, MAX_FALL, COYOTE_TIME, JUMP_BUFFER
+    global BODY_W, BODY_H_SMALL, BODY_H_BIG, DEATH_Y
+
+    path = DEFAULT_CONSTANTS_PATH if path is None else path
+    try:
+        raw = path.read_text(encoding="utf-8-sig")
+    except OSError as exc:
+        raise ConstantsError(f"cannot read constants file {path}: {exc}") from exc
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ConstantsError(f"constants file {path} is not valid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ConstantsError(f"constants file {path} must hold a JSON object of name -> number")
+    missing = [key for key in CONSTANTS_KEYS if key not in data]
+    if missing:
+        raise ConstantsError(f"constants file {path} is missing key(s): {', '.join(missing)}")
+    values: dict[str, float] = {}
+    for key, name in CONSTANTS_KEYS.items():
+        value = data[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ConstantsError(
+                f"constants file {path}: key '{key}' must be a number, got {value!r}"
+            )
+        values[name] = value
+    # TILE and GROUND_ROW are grid coordinates; keep them integral like the
+    # original constants even if the JSON stores 64.0 / 15.0.
+    for name in ("TILE", "GROUND_ROW"):
+        value = values[name]
+        if isinstance(value, float) and value.is_integer():
+            values[name] = int(value)
+    for name, value in values.items():
+        globals()[name] = value
 
 SOLID_TILE_CHARS = "XD=B"
-BLOCK_CHARS = "?Mb"
-ENTITY_CHARS = "PGKCSHFT"
+# `h` is a hidden block: a reward block that has no collision / standing
+# surface until it is bumped from below.
+BLOCK_CHARS = "?M1*hbo"
+REWARD_BLOCK_CHARS = "?M1*oh"
+SOLID_BLOCK_CHARS = "?M1*ob"
+# Pipes and the one-cell mechanisms: spring, spike, moving platform + marker.
+HAZARD_MECHANISM_CHARS = "Pwmn>"
+ENEMY_CHARS = "GKJL"
+ENTITY_CHARS = "GKLCJSHFT"
 # Every character a map may contain; anything else is a corrupted cell.
-KNOWN_CHARS = SOLID_TILE_CHARS + BLOCK_CHARS + ENTITY_CHARS
+# Must stay in sync with the legend in .tmp/level_contract.md (section 2).
+KNOWN_CHARS = SOLID_TILE_CHARS + BLOCK_CHARS + HAZARD_MECHANISM_CHARS + ENTITY_CHARS
+
+# Moving platform collider: 64 x 16, centred in its cell.
+PLATFORM_HEIGHT = 16.0
 
 TIERS = ["walk", "drop", "hop", "walk+coyote", "run-jump", "run+coyote"]
 TIER_COST = {name: i for i, name in enumerate(TIERS)}
@@ -93,7 +168,7 @@ class Rect:
     y0: float
     x1: float
     y1: float
-    kind: str  # tile / block / pipe
+    kind: str  # tile / block / pipe / spring / platform
     cell: tuple[int, int] | None = None
 
 
@@ -130,9 +205,14 @@ class Level:
             if ch in SOLID_TILE_CHARS:
                 self.solid_cells[(x, y)] = ch
                 self.rects.append(Rect(x * TILE, y * TILE, (x + 1) * TILE, (y + 1) * TILE, "tile", (x, y)))
-            elif ch in BLOCK_CHARS:
+            elif ch in SOLID_BLOCK_CHARS:
                 self.solid_cells[(x, y)] = ch
                 self.rects.append(Rect(x * TILE, y * TILE, (x + 1) * TILE, (y + 1) * TILE, "block", (x, y)))
+            elif ch == "w":
+                # spring: a standable full-cell surface (jumping from it uses
+                # SPRING_VELOCITY)
+                self.solid_cells[(x, y)] = ch
+                self.rects.append(Rect(x * TILE, y * TILE, (x + 1) * TILE, (y + 1) * TILE, "spring", (x, y)))
         for (x, y), ch in sorted(self.cells.items()):
             if ch == "P":
                 height_tiles = GROUND_ROW - y
@@ -143,9 +223,63 @@ class Level:
                 self.pipes.append(rect)
                 self.rects.append(rect)
 
+        # Hidden blocks: no collision and no standing surface until bumped from below.
+        self.ghost_blocks = {c for c, ch in self.cells.items() if ch == "h"}
+        # Spikes: the spike cell and the cell directly above it are lethal
+        # (neither standable nor passable).
+        self.spikes = sorted(c for c, ch in self.cells.items() if ch == "n")
+        self.lethal_cells: set[tuple[int, int]] = set()
+        for (x, y) in self.spikes:
+            self.lethal_cells.add((x, y))
+            self.lethal_cells.add((x, y - 1))
+        self.springs = sorted(c for c, ch in self.cells.items() if ch == "w")
+
+        # Moving platforms `m` -> `>` pairing. Scan order: top to bottom, left to
+        # right. Each `m` picks the nearest `>` to its right on the same row;
+        # failing that, the nearest `>` below it in the same column. Every cell
+        # on the straight path between the two is a standable platform surface.
+        self.platforms: list[tuple[tuple[int, int], tuple[int, int]]] = []
+        self.platform_errors: list[str] = []
+        self.platform_cells: set[tuple[int, int]] = set()
+        self.platform_rects: list[Rect] = []
+        starts_m = sorted((c for c, ch in self.cells.items() if ch == "m"), key=lambda c: (c[1], c[0]))
+        ends = sorted(c for c, ch in self.cells.items() if ch == ">")
+        platform_offset = (TILE - PLATFORM_HEIGHT) * 0.5
+        for (mx, my) in starts_m:
+            same_row = [e for e in ends if e[1] == my and e[0] > mx]
+            if same_row:
+                end = min(same_row, key=lambda c: c[0])
+            else:
+                same_col = [e for e in ends if e[0] == mx and e[1] > my]
+                end = min(same_col, key=lambda c: c[1]) if same_col else None
+            if end is None:
+                self.platform_errors.append(
+                    f"moving platform at ({mx},{my}) has no end marker '>' to its right on the same row "
+                    "or below it in the same column"
+                )
+                continue
+            ex, ey = end
+            self.platforms.append(((mx, my), end))
+            if ey == my:
+                path = [(x, my) for x in range(mx, ex + 1)]
+            else:
+                path = [(mx, y) for y in range(my, ey + 1)]
+            self.platform_cells.update(path)
+            # the end marker cell must be empty (nothing else in the grid can
+            # share the cell itself, but a pipe from the left can cover it)
+            if (ex, ey) in self.solid_cells or self.pipe_covers_cell(ex, ey):
+                self.platform_errors.append(
+                    f"moving platform end marker '>' at ({ex},{ey}) must be an empty cell but is occupied"
+                )
+        for (cx, cy) in sorted(self.platform_cells):
+            top = cy * TILE + platform_offset
+            rect = Rect(cx * TILE, top, (cx + 1) * TILE, top + PLATFORM_HEIGHT, "platform", (cx, cy))
+            self.platform_rects.append(rect)
+            self.rects.append(rect)
+
         self.coins = sorted(c for c, ch in self.cells.items() if ch == "C")
         self.blocks = sorted(c for c, ch in self.cells.items() if ch in BLOCK_CHARS)
-        self.enemies = sorted(c for c, ch in self.cells.items() if ch in "GK")
+        self.enemies = sorted(c for c, ch in self.cells.items() if ch in ENEMY_CHARS)
         self.checkpoints = sorted(c for c, ch in self.cells.items() if ch == "H")
         self.goal_cells = sorted(c for c, ch in self.cells.items() if ch == "F")
         self.starts = sorted(c for c, ch in self.cells.items() if ch == "S")
@@ -156,6 +290,31 @@ class Level:
 
     def solid(self, x: int, y: int) -> bool:
         return (x, y) in self.solid_cells
+
+    def pipe_covers_cell(self, x: int, y: int) -> bool:
+        rx0, ry0, rx1, ry1 = x * TILE, y * TILE, (x + 1) * TILE, (y + 1) * TILE
+        return any(
+            rx0 < p.x1 - EPS and rx1 > p.x0 + EPS and ry0 < p.y1 - EPS and ry1 > p.y0 + EPS
+            for p in self.pipes
+        )
+
+    def hidden_block_below_ok(self, x: int, y: int) -> bool:
+        """A hidden block can only be bumped if the cell below it is an empty,
+        safe cell with a standable surface somewhere beneath it in that column."""
+        bx, by = x, y + 1
+        if (bx, by) in self.cells:
+            return False
+        if (bx, by) in self.solid_cells or (bx, by) in self.lethal_cells:
+            return False
+        if self.pipe_covers_cell(bx, by):
+            return False
+        bottom = by * TILE
+        return any(
+            r.y0 >= bottom - EPS
+            and r.x0 < (bx + 1) * TILE - EPS
+            and r.x1 > bx * TILE + EPS
+            for r in self.rects
+        )
 
     def goal_rect(self) -> Rect | None:
         if not self.goal_cells:
@@ -180,9 +339,12 @@ class Body:
     vx: float = 0.0
     vy: float = 0.0
     grounded: bool = True
-    coyote: float = COYOTE_TIME
+    # default_factory so the value comes from the constants loaded at run time,
+    # not from the placeholder present when this class is defined
+    coyote: float = field(default_factory=lambda: COYOTE_TIME)
     buffer: float = 0.0
-    height: float = BODY_H_SMALL
+    height: float = field(default_factory=lambda: BODY_H_SMALL)
+    on_spring: bool = False
 
     def aabb(self, x: float | None = None, y: float | None = None) -> tuple[float, float, float, float]:
         cx = self.x if x is None else x
@@ -197,6 +359,10 @@ class World:
         self.level = level
         self.solid_cells = level.solid_cells
         self.pipes = level.pipes
+        self.platform_rects = level.platform_rects
+        self.ghost_blocks = level.ghost_blocks
+        self.lethal_cells = level.lethal_cells
+        self.has_springs = bool(level.springs)
         self.nodes: set[tuple[int, float]] = set()
 
     def hits(self, x0: float, y0: float, x1: float, y1: float) -> list[Rect]:
@@ -212,11 +378,45 @@ class World:
                     continue
                 rx0, ry0, rx1, ry1 = cx * TILE, cy * TILE, (cx + 1) * TILE, (cy + 1) * TILE
                 if x0 < rx1 - EPS and x1 > rx0 + EPS and y0 < ry1 - EPS and y1 > ry0 + EPS:
-                    found.append(Rect(rx0, ry0, rx1, ry1, "tile" if ch in SOLID_TILE_CHARS else "block", (cx, cy)))
+                    if ch in SOLID_TILE_CHARS:
+                        kind = "tile"
+                    elif ch == "w":
+                        kind = "spring"
+                    else:
+                        kind = "block"
+                    found.append(Rect(rx0, ry0, rx1, ry1, kind, (cx, cy)))
         for pipe in self.pipes:
             if x0 < pipe.x1 - EPS and x1 > pipe.x0 + EPS and y0 < pipe.y1 - EPS and y1 > pipe.y0 + EPS:
                 found.append(pipe)
         return found
+
+    def lethal_hit(self, x0: float, y0: float, x1: float, y1: float) -> bool:
+        """True when the AABB overlaps a spike's lethal zone (the spike cell and
+        the cell directly above it)."""
+        if not self.lethal_cells:
+            return False
+        cx0 = int(x0 // TILE)
+        cx1 = int(x1 // TILE)
+        cy0 = int(y0 // TILE)
+        cy1 = int(y1 // TILE)
+        for cy in range(cy0, cy1 + 1):
+            for cx in range(cx0, cx1 + 1):
+                if (cx, cy) in self.lethal_cells:
+                    return True
+        return False
+
+    def standing_on_spring(self, x: float, y: float) -> bool:
+        if not self.has_springs:
+            return False
+        if abs(y / TILE - round(y / TILE)) > 1e-6:
+            return False
+        cy = int(round(y / TILE))
+        cx0 = int((x - BODY_W * 0.5 + EPS) // TILE)
+        cx1 = int((x + BODY_W * 0.5 - EPS) // TILE)
+        for cx in range(cx0, cx1 + 1):
+            if self.solid_cells.get((cx, cy)) == "w":
+                return True
+        return False
 
     def move_x(self, body: Body, dx: float) -> None:
         if dx == 0.0:
@@ -237,20 +437,69 @@ class World:
         ny = body.y + dy
         x0, y0, x1, y1 = body.aabb(None, ny)
         found = self.hits(x0, y0, x1, y1)
-        if not found:
+        support: Rect | None = None
+        bump: Rect | None = None
+        if found:
+            if dy > 0:
+                top = min(r.y0 for r in found)
+                ny = top
+                body.vy = 0.0
+                support = next((r for r in found if abs(r.y0 - top) < 0.5), found[0])
+            else:
+                bottom = max(r.y1 for r in found)
+                ny = bottom + body.height + EPS
+                body.vy = 0.0
+                bump = next((r for r in found if r.kind == "block"), found[0])
+        # Hidden blocks have no collision until bumped from below; once a rising
+        # body reaches one it appears and blocks further upward travel. A player
+        # who already overlaps the block cell (taller than the 1-cell gap) cannot
+        # rise at all. This never lets a jump pass upward through an `h`.
+        if dy < 0 and self.ghost_blocks:
+            bx0 = body.x - BODY_W * 0.5
+            bx1 = body.x + BODY_W * 0.5
+            for gx, gy in sorted(self.ghost_blocks):
+                gx0, gy0, gx1, gy1 = gx * TILE, gy * TILE, (gx + 1) * TILE, (gy + 1) * TILE
+                if not (bx0 < gx1 - EPS and bx1 > gx0 + EPS):
+                    continue
+                if body.y <= gy1 + EPS:
+                    continue  # feet not below the block: not a bump from below
+                if ny - body.height >= gy1 - EPS:
+                    continue  # head stays below the block bottom
+                if body.y - body.height >= gy1 - EPS:
+                    cand = gy1 + body.height + EPS
+                else:
+                    cand = body.y  # already overlapping: cannot rise
+                if cand > ny:
+                    ny = cand
+                    bump = Rect(gx0, gy0, gx1, gy1, "block", (gx, gy))
+                    body.vy = 0.0
+        # Moving platforms are modelled as one-way standable surfaces on every
+        # cell of their path: a descending body lands on the highest platform
+        # top at or below its old feet; upward travel is not blocked (so the
+        # stacked cells of a vertical path do not wall each other off).
+        if dy > 0 and self.platform_rects:
+            old_y = body.y
+            bx0 = body.x - BODY_W * 0.5
+            bx1 = body.x + BODY_W * 0.5
+            plat_top: Rect | None = None
+            for r in self.platform_rects:
+                if r.y0 < old_y - EPS:
+                    continue  # platform top is above the old feet: cannot land on it
+                if ny <= r.y0 + EPS:
+                    continue  # feet do not reach this platform top this frame
+                if not (bx0 < r.x1 - EPS and bx1 > r.x0 + EPS):
+                    continue
+                if plat_top is None or r.y0 < plat_top.y0:
+                    plat_top = r
+            if plat_top is not None and (support is None or plat_top.y0 < ny - EPS):
+                ny = plat_top.y0
+                body.vy = 0.0
+                support = plat_top
+        if support is None and bump is None:
             body.y = ny
             return None, None
-        if dy > 0:
-            top = min(r.y0 for r in found)
-            body.y = top
-            body.vy = 0.0
-            support = next((r for r in found if abs(r.y0 - top) < 0.5), found[0])
-            return support, None
-        bottom = max(r.y1 for r in found)
-        body.y = bottom + body.height + EPS
-        body.vy = 0.0
-        bump = next((r for r in found if r.kind == "block"), found[0])
-        return None, bump
+        body.y = ny
+        return support, bump
 
 
 @dataclass
@@ -262,6 +511,7 @@ class SimResult:
     goal: bool = False
     died: bool = False
     coyote_used: bool = False
+    spring_used: bool = False
     max_rise: float = 0.0
     frames: int = 0
     start_cell: tuple[int, float] | None = None
@@ -283,6 +533,8 @@ def simulate(
     start_grounded: bool = True,
 ) -> SimResult:
     body = Body(x=start_x, y=start_y, vx=vx0, vy=0.0, grounded=start_grounded, height=body_height)
+    if start_grounded:
+        body.on_spring = world.standing_on_spring(start_x, start_y)
     res = SimResult(landing=None, tier="hop")
     target = (RUN_SPEED if run else WALK_SPEED) * direction
     bumped: set[tuple[int, int]] = set()
@@ -306,7 +558,11 @@ def simulate(
         if frame == jump_at:
             body.buffer = JUMP_BUFFER
         if body.buffer > 0.0 and body.coyote > 0.0:
-            body.vy = JUMP_VELOCITY
+            if body.grounded and body.on_spring:
+                body.vy = SPRING_VELOCITY
+                res.spring_used = True
+            else:
+                body.vy = JUMP_VELOCITY
             body.buffer = 0.0
             body.coyote = 0.0
             jumped = True
@@ -333,12 +589,18 @@ def simulate(
             bumped.add(bump.cell)
 
         body.grounded = support is not None
+        body.on_spring = body.grounded and world.standing_on_spring(body.x, body.y)
         if support is None:
             was_air = True
         res.max_rise = max(res.max_rise, origin_y - body.y)
         res.frames = frame + 1
 
         x0, y0, x1, y1 = body.aabb()
+        # a path touching a spike's lethal zone fails outright (same idea as
+        # hitting an enemy): nothing collected on that path counts
+        if world.lethal_hit(x0, y0, x1, y1):
+            res.died = True
+            return res
         for cx, cy in level.coins:
             if x0 < cx * TILE + 52 and x1 > cx * TILE + 12 and y0 < cy * TILE + 60 and y1 > cy * TILE + 4:
                 coins.add((cx, cy))
@@ -379,6 +641,9 @@ def build_nodes(level: Level, world: World, body_height: float) -> set[tuple[int
     for pipe in level.pipes:
         for cx in range(int(pipe.x0 // TILE), int(pipe.x1 // TILE) + 1):
             candidates.add((cx, pipe.y0))
+    for plat in level.platform_rects:
+        if plat.cell is not None:
+            candidates.add((plat.cell[0], plat.y0))
 
     nodes: set[tuple[int, float]] = set()
     for (cx, sy) in candidates:
@@ -388,6 +653,8 @@ def build_nodes(level: Level, world: World, body_height: float) -> set[tuple[int
         if not supported:
             continue
         if world.hits(x0, sy - body_height, x1, sy):
+            continue
+        if world.lethal_hit(x0, sy - body_height, x1, sy):
             continue
         nodes.add((cx, sy))
     world.nodes = nodes
@@ -415,8 +682,11 @@ def build_edges(level: Level, world: World, body_height: float, nodes: set[tuple
             run_up_right += 1
 
         for takeoff in takeoffs:
-            # a take-off spot inside a wall is not a real position: skip it
+            # a take-off spot inside a wall or a spike's lethal zone is not a
+            # real position: skip it
             if world.hits(takeoff - BODY_W * 0.5, sy - body_height, takeoff + BODY_W * 0.5, sy):
+                continue
+            if world.lethal_hit(takeoff - BODY_W * 0.5, sy - body_height, takeoff + BODY_W * 0.5, sy):
                 continue
             # a spot where the body does not rest on this surface is not somewhere
             # the player can stand: a jump from there is a coyote jump, and it
@@ -446,8 +716,6 @@ def build_edges(level: Level, world: World, body_height: float, nodes: set[tuple
                                     if res.coins or res.bumps or res.goal:
                                         edges[node].append(res)
                                     continue
-                                if res.landing == node or res.landing not in nodes:
-                                    continue
                                 # holding run in the air reaches 520 px/s within
                                 # 0.29 s, so any jump flown at run speed counts
                                 if res.coyote_used:
@@ -456,6 +724,15 @@ def build_edges(level: Level, world: World, body_height: float, nodes: set[tuple
                                     res.tier = "run-jump"
                                 else:
                                     res.tier = "hop"
+                                if res.landing not in nodes:
+                                    continue
+                                if res.landing == node:
+                                    # a jump that bumps a hidden block straight
+                                    # overhead lands on the same surface again;
+                                    # keep it when it collected/bumped something
+                                    if res.coins or res.bumps or res.goal:
+                                        edges[node].append(res)
+                                    continue
                                 edges[node].append(res)
         # walking off a ledge without jumping
         for direction in (-1, 1):
@@ -551,9 +828,18 @@ def lint(level: Level) -> list[str]:
         if level.solid(x, y):
             problems.append(f"coin at ({x},{y}) is inside a solid cell and can never be collected")
     for (x, y) in level.enemies:
+        # flyers (`L`) are not affected by gravity; ground walkers/hoppers need ground
+        if level.cells.get((x, y)) == "L":
+            continue
         below = (x, y + 1)
         if not level.solid(*below):
             problems.append(f"enemy at ({x},{y}) has no ground below it ({below} is empty): it falls at once")
+    for (x, y) in sorted(level.ghost_blocks):
+        if not level.hidden_block_below_ok(x, y):
+            problems.append(
+                f"hidden block at ({x},{y}) has no standable empty cell below it: it can never be bumped"
+            )
+    problems.extend(level.platform_errors)
     for (x, y) in level.mushroom_blocks:
         # mushroom.gd emerges one cell above the block and walks right, turning
         # at walls and ledges, so it only needs room to come out
@@ -596,7 +882,9 @@ def physics_envelope() -> dict:
 
 
 # --- reporting ----------------------------------------------------------------
-def analyse(path: Path, body_height: float = BODY_H_SMALL, verbose: bool = True, label: str = "") -> dict:
+def analyse(path: Path, body_height: float | None = None, verbose: bool = True, label: str = "") -> dict:
+    if body_height is None:
+        body_height = BODY_H_SMALL
     level = Level(path)
     world = World(level)
     nodes = build_nodes(level, world, body_height)
@@ -640,10 +928,33 @@ def analyse(path: Path, body_height: float = BODY_H_SMALL, verbose: bool = True,
     path_tier = min((cost.get(n, 1 << 30) for n in goal_nodes), default=None)
     run_only = sorted(n[0] for n in reach if cost.get(n, 0) >= TIER_COST["run-jump"])
     unreachable_coins = [c for c in level.coins if c not in coins_hit]
-    reward_blocks = [c for c in level.blocks if level.cells[c] in "?M"]
+    reward_blocks = [c for c in level.blocks if level.cells[c] in REWARD_BLOCK_CHARS]
     unreachable_blocks = [c for c in reward_blocks if c not in bumps_hit]
     unbumpable_bricks = [c for c in level.blocks if level.cells[c] == "b" and c not in bumps_hit]
     cp_unreachable = [c for c in level.checkpoints if (c[0], (c[1] + 1) * TILE) not in reach]
+
+    # --- new elements: springs and moving platforms ---------------------------
+    # Surfaces that only exist because they are on a moving platform path.
+    platform_nodes = {
+        n for n in nodes
+        if any(r.kind == "platform" and r.cell is not None and r.cell[0] == n[0] and abs(r.y0 - n[1]) < 0.5
+               for r in level.platform_rects)
+    }
+    reachable_platform_nodes = sorted(n for n in reach if n in platform_nodes)
+    spring_jumps: dict[tuple[int, int], int] = {}
+    platform_jumps: dict[tuple[int, int], int] = {}
+    for node in reach:
+        for edge in edges.get(node, []):
+            if edge.landing is None:
+                continue
+            tier_cost = TIER_COST.get(edge.tier, TIER_COST["hop"])
+            key = (node[0], edge.landing[0])
+            if edge.spring_used:
+                spring_jumps[key] = min(spring_jumps.get(key, 1 << 30), tier_cost)
+            if node in platform_nodes or edge.landing in platform_nodes:
+                platform_jumps[key] = min(platform_jumps.get(key, 1 << 30), tier_cost)
+    spring_jump_list = [(a, b, TIERS[t]) for (a, b), t in sorted(spring_jumps.items())]
+    platform_jump_list = [(a, b, TIERS[t]) for (a, b), t in sorted(platform_jumps.items())]
 
     pits = []
     x = 0
@@ -681,6 +992,12 @@ def analyse(path: Path, body_height: float = BODY_H_SMALL, verbose: bool = True,
         "pits": pits,
         "traps": traps[:40],
         "trap_count": len(traps),
+        "springs": level.springs,
+        "spring_jumps": [list(j) for j in spring_jump_list],
+        "moving_platforms": [[list(a), list(b)] for a, b in level.platforms],
+        "platform_surfaces": len(platform_nodes),
+        "platform_surfaces_reachable": len(reachable_platform_nodes),
+        "platform_dependent_jumps": [list(j) for j in platform_jump_list],
         "lint": problems,
     }
 
@@ -698,9 +1015,37 @@ def analyse(path: Path, body_height: float = BODY_H_SMALL, verbose: bool = True,
         print(f"  checkpoints         : {level.checkpoints} unreachable {cp_unreachable}")
         print(f"  pits (x, width)     : {pits}")
         print(f"  dead-end surfaces   : {len(traps)} {traps[:12]}")
+        print(
+            f"  spring jumps        : {len(level.springs)} spring(s) {level.springs}; "
+            f"{len(spring_jump_list)} spring-assisted jump(s) {spring_jump_list[:12]}"
+        )
+        platform_pairs = [[list(a), list(b)] for a, b in level.platforms]
+        print(
+            f"  moving platforms    : {len(level.platforms)} platform(s) {platform_pairs}; "
+            f"platform surfaces {len(platform_nodes)} ({len(reachable_platform_nodes)} reachable); "
+            f"platform-dependent jumps {len(platform_jump_list)} {platform_jump_list[:12]}"
+        )
         for problem in problems:
             print(f"  LINT {problem}")
     return report
+
+
+LEVEL_FILE_RE = re.compile(r"^level_(\d+)\.txt$")
+
+
+def default_level_files() -> list[tuple[Path, str]]:
+    """Discover resources/levels/level_<N>.txt (N a positive integer), sorted by number."""
+    found: list[tuple[int, str, Path]] = []
+    for p in LEVEL_DIR.glob("level_*.txt"):
+        m = LEVEL_FILE_RE.match(p.name)
+        if not m:
+            continue
+        n = int(m.group(1))
+        if n <= 0:
+            continue
+        found.append((n, p.name, p))
+    found.sort(key=lambda t: (t[0], t[1]))
+    return [(p, f"level {n}") for n, _, p in found]
 
 
 def main() -> int:
@@ -710,6 +1055,14 @@ def main() -> int:
     if "--json" in argv:
         i = argv.index("--json")
         json_out = Path(argv[i + 1])
+        del argv[i:i + 2]
+    constants_path = None
+    if "--constants" in argv:
+        i = argv.index("--constants")
+        if i + 1 >= len(argv):
+            print("error: --constants requires a file path", file=sys.stderr)
+            return 1
+        constants_path = Path(argv[i + 1])
         del argv[i:i + 2]
     files: list[tuple[Path, str]] = []
     if "--file" in argv:
@@ -722,6 +1075,12 @@ def main() -> int:
             p = LEVEL_DIR / f"level_{arg}.txt"
             files.append((p, f"level {arg}"))
 
+    try:
+        load_constants(constants_path)
+    except ConstantsError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
     env = physics_envelope()
     MAX_JUMP_RISE = env["max_rise_px"]
     print(
@@ -732,14 +1091,21 @@ def main() -> int:
         )
     )
 
+    if not files:
+        files = default_level_files()
     reports = []
-    for path, label in files or [(LEVEL_DIR / f"level_{i}.txt", f"level {i}") for i in (1, 2)]:
-        reports.append(analyse(path, BODY_H_SMALL, label=label))
-        reports.append(analyse(path, BODY_H_BIG, label=label + " [big]"))
+    had_lint = False
+    for path, label in files:
+        for body_height, suffix in ((BODY_H_SMALL, ""), (BODY_H_BIG, " [big]")):
+            report = analyse(path, body_height, label=label + suffix)
+            reports.append(report)
+            if report["lint"]:
+                had_lint = True
     if json_out:
         json_out.write_text(json.dumps(reports, indent=2))
         print(f"wrote {json_out}")
-    return 0
+    # lint problems (unknown chars, unpaired moving platforms, ...) are hard failures
+    return 1 if had_lint else 0
 
 
 if __name__ == "__main__":

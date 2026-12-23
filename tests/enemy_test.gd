@@ -2,15 +2,24 @@ extends Node
 
 func _ready() -> void:
 	GameState.level_index = 1
-	var level: Node2D = load("res://scenes/levels/level.tscn").instantiate()
+	var level: Node2D = load(GameState.level_scene_path(1)).instantiate()
 	add_child(level)
 	await get_tree().physics_frame
 	var player: Player = level.get("player")
 	var goomba: Node2D = null
+	var any_enemy: Node2D = null
 	for child in level.get_node("Entities").get_children():
-		if child.has_method("player_contact"):
+		# Spikes expose player_contact() too, so only real enemies count: this
+		# test stomps the node and expects the score to go up.
+		if not child.is_in_group("enemies") or not child.has_method("player_contact"):
+			continue
+		if any_enemy == null:
+			any_enemy = child
+		if String(child.scene_file_path).ends_with("goomba.tscn"):
 			goomba = child
 			break
+	if goomba == null:
+		goomba = any_enemy
 	if goomba == null:
 		print("ENEMY_TEST no goomba")
 		get_tree().quit(1)

@@ -8,7 +8,7 @@ var player: Node2D
 
 func _ready() -> void:
 	GameState.level_index = 1
-	level = load("res://scenes/levels/level.tscn").instantiate()
+	level = load(GameState.level_scene_path(1)).instantiate()
 	add_child(level)
 	await get_tree().create_timer(1.2).timeout
 	player = level.get("player")

@@ -1,6 +1,10 @@
 class_name LevelData
 extends RefCounted
-## Parsed ASCII level map. See tools/gen_levels.py for the legend and layout.
+## Parsed ASCII level map. The maps live in resources/levels/level_<N>.txt and
+## are kept in sync with the baked scenes by tools/sync_levels.gd; see
+## tools/level_map_export.gd for the legend and tools/bake_level_from_map.gd for
+## the reverse direction. There is no hardcoded level list: maps are found by
+## scanning the level directory, and paths are built from the level number.
 
 const TILE_SIZE := 64
 const GROUND_ROW := 15
@@ -15,18 +19,40 @@ const EMPTY_CHAR := "."
 const LEGACY_EMPTY_CHAR := " "
 ## Tab stop used when a map arrives with tabs instead of leading spaces.
 const TAB_WIDTH := 4
-const LEVEL_PATHS := {
-	1: "res://resources/levels/level_1.txt",
-	2: "res://resources/levels/level_2.txt",
-}
+const LEVEL_MAP_DIR := "res://resources/levels"
+const LEVEL_MAP_TEMPLATE := "res://resources/levels/level_%d.txt"
 
 var width := 0
 var height := 0
 var _rows: PackedStringArray = PackedStringArray()
 
 
+## Path of the map for a level number, built on demand.
+static func map_path(index: int) -> String:
+	return LEVEL_MAP_TEMPLATE % index
+
+
+## Level numbers that have a map under res://resources/levels, sorted ascending.
+static func level_indices() -> Array[int]:
+	var indices: Array[int] = []
+	var dir := DirAccess.open(LEVEL_MAP_DIR)
+	if dir == null:
+		return indices
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and file_name.begins_with("level_") and file_name.ends_with(".txt"):
+			var stem := file_name.substr("level_".length(), file_name.length() - "level_".length() - ".txt".length())
+			if stem.is_valid_int() and int(stem) > 0 and str(int(stem)) == stem:
+				indices.append(int(stem))
+		file_name = dir.get_next()
+	dir.list_dir_end()
+	indices.sort()
+	return indices
+
+
 func load_level(index: int) -> Error:
-	var path: String = LEVEL_PATHS.get(index, LEVEL_PATHS[1])
+	var path := map_path(index)
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		push_error("LevelData: could not open %s" % path)
@@ -48,7 +74,7 @@ func parse_text(text: String, source: String = "") -> void:
 		push_warning(
 			"LevelData: %s contains %d TAB characters; expanding them with tab stops of %d. "
 			% [source if source != "" else "map", tabs, TAB_WIDTH]
-			+ "Regenerate it with tools/gen_levels.py to get the map back to its canonical form."
+			+ "Re-export it with tools/export_level_map.gd to get the map back to its canonical form."
 		)
 		text = _expand_tabs(text)
 	# A canonical map has no whitespace at all and a legacy one has spaces but
@@ -58,7 +84,7 @@ func parse_text(text: String, source: String = "") -> void:
 		push_warning(
 			"LevelData: %s mixes '%s' and space as empty cells; a row with leading whitespace is "
 			% [source if source != "" else "map", EMPTY_CHAR]
-			+ "shifted at runtime. Regenerate it with tools/gen_levels.py."
+			+ "shifted at runtime. Re-export it with tools/export_level_map.gd."
 		)
 	_rows = PackedStringArray()
 	for line in text.split("\n"):

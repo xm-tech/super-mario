@@ -44,8 +44,10 @@ func _run() -> void:
 	await _assert_ground("start")
 
 	var level := get_tree().current_scene
-	var data = level.get("data") if level != null else null
-	if data == null:
+	# The level runtime no longer carries its map; read the checkpoint cells
+	# from the map file the same way physics_probe._dump_level_columns() does.
+	var data := LevelData.new()
+	if level == null or data.load_level(GameState.level_index) != OK:
 		print("FAIL level_data")
 		get_tree().quit(1)
 		return

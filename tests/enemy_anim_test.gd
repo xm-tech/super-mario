@@ -31,7 +31,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	GameState.level_index = 1
-	level = load("res://scenes/levels/level.tscn").instantiate()
+	level = load(GameState.level_scene_path(1)).instantiate()
 	add_child(level)
 	await get_tree().physics_frame
 	await get_tree().physics_frame

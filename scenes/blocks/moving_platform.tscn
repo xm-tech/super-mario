@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/blocks/moving_platform.gd" id="1_platform"]
+[ext_resource type="Texture2D" path="res://assets/sprites/block_used.png" id="2_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_platform"]
+size = Vector2(64, 16)
+
+[node name="MovingPlatform" type="AnimatableBody2D" groups=["moving_platforms"]]
+collision_layer = 1
+collision_mask = 0
+sync_to_physics = false
+script = ExtResource("1_platform")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+modulate = Color(0.95, 0.85, 0.55, 1)
+position = Vector2(0, -32)
+scale = Vector2(1, 0.25)
+texture = ExtResource("2_tex")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -32)
+shape = SubResource("RectangleShape2D_platform")

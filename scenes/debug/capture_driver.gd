@@ -14,7 +14,7 @@ func _ready() -> void:
 	if not args.is_empty():
 		level_index = int(args[0])
 	GameState.level_index = level_index
-	level = load("res://scenes/levels/level.tscn").instantiate()
+	level = load(GameState.level_scene_path(level_index)).instantiate()
 	add_child(level)
 	await get_tree().create_timer(1.4).timeout
 	player = level.get("player")
@@ -26,7 +26,6 @@ func _ready() -> void:
 	await _capture("l%d_start" % level_index)
 
 	if level_index == 2:
-		var map_data: LevelData = level.get("data")
 		player.global_position = Vector2(96 * 64.0, 900.0)
 		player.velocity = Vector2.ZERO
 		await get_tree().create_timer(0.3).timeout
@@ -52,8 +51,9 @@ func _ready() -> void:
 	await get_tree().create_timer(0.1).timeout
 
 	# Teleport near the flag for a look at the ending.
-	var map_data = level.get("data")
-	var flag_x := float(map_data.pixel_width()) - 1100.0 if level_index == 2 else float(map_data.pixel_width()) - 1300.0
+	var map_size: Vector2i = level.get("map_size")
+	var map_width_px := float(map_size.x) * 64.0
+	var flag_x := map_width_px - 1100.0 if level_index == 2 else map_width_px - 1300.0
 	player.global_position = Vector2(flag_x, 700)
 	player.velocity = Vector2.ZERO
 	await get_tree().create_timer(0.9).timeout

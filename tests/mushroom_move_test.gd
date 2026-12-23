@@ -37,7 +37,7 @@ func _run() -> void:
 func _run_level(level_index: int) -> void:
 	GameState.level_index = level_index
 	GameState.checkpoint_active = false
-	var level_scene := load("res://scenes/levels/level.tscn") as PackedScene
+	var level_scene := load(GameState.level_scene_path(level_index)) as PackedScene
 	var level: Node = level_scene.instantiate()
 	add_child(level)
 	await get_tree().process_frame

@@ -57,7 +57,7 @@ func _run() -> void:
 	_check("timeup_lives", GameState.lives == 2, str(GameState.lives))
 	_check("timeup_scene", _scene_name() == "Level", _scene_name())
 
-	GameState.level_index = 2
+	GameState.level_index = GameState.LEVEL_COUNT
 	GameState.score = 4321
 	GameState.level_complete()
 	await _wait(1.2)

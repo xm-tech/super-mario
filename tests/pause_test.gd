@@ -6,7 +6,7 @@ func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	var level_scene := load("res://scenes/levels/level.tscn") as PackedScene
+	var level_scene := load(GameState.level_scene_path(1)) as PackedScene
 	var level := level_scene.instantiate()
 	add_child(level)
 	await get_tree().process_frame

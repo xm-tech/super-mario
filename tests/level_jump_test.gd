@@ -19,7 +19,6 @@ const TILE := 64.0
 const GROUND_Y := 960.0
 const FALL_Y := GROUND_Y + 400.0
 const MAX_FRAMES := 420
-const LEVEL_SCENE := "res://scenes/levels/level.tscn"
 
 ## easiest first; a level promises that no jump needs more than its ceiling
 const TIER_ORDER := ["walk", "walk-edge", "walk+coyote", "run", "run-edge", "run+coyote"]
@@ -56,7 +55,7 @@ func _load_level(index: int) -> void:
 	GameState.level_index = index
 	GameState.checkpoint_active = false
 	GameState.checkpoint_x = -1.0
-	level = load(LEVEL_SCENE).instantiate()
+	level = load(GameState.level_scene_path(index)).instantiate()
 	add_child(level)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -289,6 +288,57 @@ func _challenges() -> Array:
 			"land_y_max": 968.0, "land_x_min": 11340.0,
 			"ceiling": "walk",
 		},
+		# ---- 1-1 annex (Phase 3): the new elements keep the walk ceiling
+		{
+			"name": "1-1 弹簧 → 秘密高台（5 格高）",
+			"level": 1,
+			"start": Vector2(12300.0, 959.0),
+			"plans": [
+				_plan("walk", [12400.0]),
+			],
+			"land_y": 640.0, "land_x_min": 12800.0, "land_x_max": 13440.0,
+			"ceiling": "walk",
+		},
+		{
+			"name": "1-1 移动平台宽坑（4 格，浅坑兜底）",
+			"level": 1,
+			"start": Vector2(14016.0, 959.0),
+			"plans": [
+				_plan("walk", [], false, false, [], true),
+			],
+			"land_y": 960.0, "land_x_min": 14400.0,
+			"ceiling": "walk",
+		},
+		{
+			"name": "1-1 移动平台浅坑兜底（坑内爬出）",
+			"level": 1,
+			"start": Vector2(14200.0, 1151.0),
+			"plans": [
+				_plan("walk", [], false, false, [], true),
+			],
+			"land_y": 960.0, "land_x_min": 14400.0,
+			"ceiling": "walk",
+		},
+		{
+			"name": "1-1 弹簧 → 尖刺高路（3 格高）",
+			"level": 1,
+			"start": Vector2(15060.0, 959.0),
+			"plans": [
+				_plan("walk", [15160.0]),
+			],
+			"land_y": 704.0, "land_x_min": 15552.0, "land_x_max": 16256.0,
+			"ceiling": "walk",
+		},
+		{
+			"name": "1-1 尖刺高路：连跳两枚尖刺落到尽头",
+			"level": 1,
+			"start": Vector2(15648.0, 703.0),
+			"plans": [
+				_plan("walk", [15690.0, 15980.0]),
+			],
+			"land_y": 704.0, "land_x_min": 16192.0, "land_x_max": 16256.0,
+			"ceiling": "walk",
+		},
 		# ---- 1-2: the harder level, but nothing may need edge timing
 		{
 			"name": "1-2 第一个 4 格坑",
@@ -376,6 +426,159 @@ func _challenges() -> Array:
 				_plan("run-edge", [11276.0], true),
 			],
 			"land_y": 960.0, "land_x_min": 11504.0,
+			"ceiling": "run",
+		},
+		# ---- 1-2 annex (Phase 3)
+		{
+			"name": "1-2 弹簧 → 助跑高台（5 格高）",
+			"level": 2,
+			"start": Vector2(12340.0, 959.0),
+			"plans": [
+				_plan("walk", [12470.0]),
+			],
+			"land_y": 640.0, "land_x_min": 12864.0, "land_x_max": 13440.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-2 5 格坑助跑跳（216-220）",
+			"level": 2,
+			"start": Vector2(13460.0, 959.0),
+			"plans": [
+				_plan("walk", [13804.0]),
+				_plan("walk-edge", [13828.0]),
+				_plan("walk+coyote", [13866.0], false, true),
+				_plan("run", [13804.0], true),
+				_plan("run-edge", [13828.0], true),
+			],
+			"land_y": 960.0, "land_x_min": 14144.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-2 弹簧 → 安全高台（7 格高，1UP 秘区）",
+			"level": 2,
+			"start": Vector2(15020.0, 959.0),
+			"plans": [
+				_plan("walk", [15170.0]),
+			],
+			"land_y": 512.0, "land_x_min": 15552.0, "land_x_max": 16192.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-2 地面尖刺连跳（245、249，落到 251）",
+			"level": 2,
+			"start": Vector2(15520.0, 959.0),
+			"plans": [
+				_plan("walk", [15580.0, 15860.0]),
+			],
+			"land_y": 960.0, "land_x_min": 16060.0, "land_x_max": 16140.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-2 新终点 4 格坑（262-265）",
+			"level": 2,
+			"start": Vector2(16520.0, 959.0),
+			"plans": [
+				_plan("walk", [16736.0]),
+				_plan("walk-edge", [16776.0]),
+			],
+			"land_y": 960.0, "land_x_min": 17024.0,
+			"ceiling": "run",
+		},
+		# ---- 1-3 (Phase 3): the comprehensive level, ceiling run-jump
+		{
+			"name": "1-3 弹簧 → 秘密高台（5 格高，含 1UP 秘区）",
+			"level": 3,
+			"start": Vector2(2380.0, 959.0),
+			"plans": [
+				_plan("walk", [2422.0]),
+			],
+			"land_y": 640.0, "land_x_min": 2816.0, "land_x_max": 3328.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-3 第一个 3 格坑（63-65）",
+			"level": 3,
+			"start": Vector2(3840.0, 959.0),
+			"plans": [
+				_plan("walk", [4000.0]),
+				_plan("walk-edge", [4032.0]),
+			],
+			"land_y": 960.0, "land_x_min": 4224.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-3 4 格坑（72-75，跳跃敌人岛后）",
+			"level": 3,
+			"start": Vector2(4352.0, 959.0),
+			"plans": [
+				_plan("walk", [4588.0]),
+				_plan("walk-edge", [4608.0]),
+				_plan("run", [4588.0], true),
+			],
+			"land_y": 960.0, "land_x_min": 4864.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-3 移动平台浅坑（82-85，浅坑兜底）",
+			"level": 3,
+			"start": Vector2(5120.0, 959.0),
+			"plans": [
+				_plan("walk", [], false, false, [], true),
+			],
+			"land_y": 960.0, "land_x_min": 5504.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-3 5 格坑（96-100，助跑跳）",
+			"level": 3,
+			"start": Vector2(5952.0, 959.0),
+			"plans": [
+				_plan("walk", [6140.0]),
+				_plan("run", [6140.0], true),
+			],
+			"land_y": 960.0, "land_x_min": 6464.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-3 最终考核 6 格坑（200-205）",
+			"level": 3,
+			"start": Vector2(12300.0, 959.0),
+			"plans": [
+				_plan("walk", [12780.0]),
+				_plan("walk-edge", [12790.0]),
+				_plan("run", [12786.0], true),
+			],
+			"land_y": 960.0, "land_x_min": 13184.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-3 弹簧 → 安全高台（7 格高，跨尖刺）",
+			"level": 3,
+			"start": Vector2(13190.0, 959.0),
+			"plans": [
+				_plan("walk", [13238.0]),
+			],
+			"land_y": 512.0, "land_x_min": 13696.0, "land_x_max": 14464.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-3 地面三连尖刺（217、221、225，落到 228）",
+			"level": 3,
+			"start": Vector2(13560.0, 959.0),
+			"plans": [
+				_plan("walk", [13788.0, 14068.0, 14348.0]),
+			],
+			"land_y": 960.0, "land_x_min": 14464.0,
+			"ceiling": "run",
+		},
+		{
+			"name": "1-3 弹簧 + 移动平台组合：弹簧 → 高台（241-247）",
+			"level": 3,
+			"start": Vector2(14900.0, 959.0),
+			"plans": [
+				_plan("walk", [15030.0]),
+			],
+			"land_y": 640.0, "land_x_min": 15424.0, "land_x_max": 15872.0,
 			"ceiling": "run",
 		},
 	]

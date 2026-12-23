@@ -1,65 +1,63 @@
+class_name Level
 extends Node2D
-## One reusable level scene driven by GameState.level_index and ASCII maps.
+## Baked level scene. Terrain tiles, map entities, the spawn marker and the
+## per-level look/music all live in the scene itself.
 
-const TILE := LevelData.TILE_SIZE
+const TILE := 64
+const DEATH_Y := 1500.0
 
 const PLAYER_SCENE := preload("res://scenes/entities/player.tscn")
-const GOOMBA_SCENE := preload("res://scenes/entities/goomba.tscn")
-const KOOPA_SCENE := preload("res://scenes/entities/koopa.tscn")
-const COIN_SCENE := preload("res://scenes/items/coin.tscn")
-const ITEM_BLOCK_SCENE := preload("res://scenes/blocks/item_block.tscn")
-const BRICK_BLOCK_SCENE := preload("res://scenes/blocks/brick_block.tscn")
-const PIPE_SCENE := preload("res://scenes/blocks/pipe.tscn")
-const GOAL_SCENE := preload("res://scenes/world/goal.tscn")
-const CHECKPOINT_SCENE := preload("res://scenes/world/checkpoint.tscn")
-const CASTLE_SCENE := preload("res://scenes/world/castle.tscn")
 const SCORE_POPUP_SCENE := preload("res://scenes/effects/score_popup.tscn")
+
+## Per-level presentation and size. Baked into each level scene as root
+## properties; the defaults are placeholders every baked scene overrides.
+@export var music: String = ""
+@export var sky_top: Color = Color(0.0, 0.0, 0.0)
+@export var sky_bottom: Color = Color(0.0, 0.0, 0.0)
+@export var background_tint: Color = Color(0.0, 0.0, 0.0)
+@export var intro_message: String = ""
+## Map dimensions in tiles; the camera bounds are derived from this.
+@export var map_size: Vector2i = Vector2i.ZERO
 
 @onready var terrain: TileMapLayer = $Terrain
 @onready var entities: Node2D = $Entities
 @onready var hud = $HUD
 @onready var camera = $Camera2D
 
-var data := LevelData.new()
 var player: Player
 var _level_index := 1
 var _time_left := 300.0
-var _goal: Area2D
 var _finished := false
 var _time_up := false
 
 
 func _ready() -> void:
 	_level_index = GameState.level_index
-	if data.load_level(_level_index) != OK:
-		push_error("Level: failed to load map for level %d" % _level_index)
-		return
-	_build_tiles()
 	_build_sky()
 	_build_background()
-	_spawn_map_entities()
+	_connect_goal()
 	_spawn_player()
 	_setup_camera()
 	_time_left = GameState.LEVEL_TIME
 	GameState.time_left = _time_left
 	hud.set_world(GameState.level_name())
 	hud.show_message("WORLD %s" % GameState.level_name(), 1.6)
-	AudioManager.play_music("overworld" if _level_index == 1 else "athletic")
-	if _level_index == 2:
+	AudioManager.play_music(music)
+	if intro_message != "":
 		await get_tree().create_timer(1.4).timeout
-		hud.show_message("GO!", 0.7)
+		hud.show_message(intro_message, 0.7)
 
 
 func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("restart"):
 		GameState.time_left = GameState.LEVEL_TIME
-		Transition.change_scene(GameState.LEVEL_SCENE)
+		Transition.change_scene(GameState.level_scene_path(_level_index))
 		return
 	if _finished or _time_up or player == null:
 		return
 	if player.state == Player.State.DEAD:
 		return
-	if player.global_position.y > 1500.0:
+	if player.global_position.y > DEATH_Y:
 		player.die()
 		return
 	_time_left = maxf(0.0, _time_left - delta)
@@ -70,56 +68,20 @@ func _process(delta: float) -> void:
 		player.die()
 
 
-func _build_tiles() -> void:
-	var tile_set := TileSet.new()
-	tile_set.tile_size = Vector2i(TILE, TILE)
-	tile_set.add_physics_layer()
-	var physics_layer := tile_set.get_physics_layers_count() - 1
-	tile_set.set_physics_layer_collision_layer(physics_layer, 1)
-	tile_set.set_physics_layer_collision_mask(physics_layer, 0)
-
-	var atlas := TileSetAtlasSource.new()
-	atlas.texture = load("res://assets/tiles/atlas_terrain.png")
-	atlas.texture_region_size = Vector2i(TILE, TILE)
-	var atlas_map := {
-		"X": Vector2i(0, 0),
-		"D": Vector2i(1, 0),
-		"B": Vector2i(0, 1),
-		"=": Vector2i(1, 1),
-	}
-	for coord: Vector2i in atlas_map.values():
-		atlas.create_tile(coord)
-	tile_set.add_source(atlas, 0)
-
-	var polygon := PackedVector2Array([
-		Vector2(-TILE * 0.5, -TILE * 0.5),
-		Vector2(TILE * 0.5, -TILE * 0.5),
-		Vector2(TILE * 0.5, TILE * 0.5),
-		Vector2(-TILE * 0.5, TILE * 0.5),
-	])
-	for coord: Vector2i in atlas_map.values():
-		var tile_data := atlas.get_tile_data(coord, 0)
-		tile_data.add_collision_polygon(0)
-		tile_data.set_collision_polygon_points(0, 0, polygon)
-
-	terrain.tile_set = tile_set
-	for y in data.height:
-		for x in data.width:
-			var character := data.char_at(x, y)
-			if atlas_map.has(character):
-				var coord: Vector2i = atlas_map[character]
-				terrain.set_cell(Vector2i(x, y), 0, coord)
+func _connect_goal() -> void:
+	var on_reached := Callable(self, "_on_goal_reached")
+	for node in get_tree().get_nodes_in_group("goal"):
+		if node == self or not is_ancestor_of(node):
+			continue
+		if not node.is_connected("reached", on_reached):
+			node.connect("reached", on_reached)
 
 
 func _build_sky() -> void:
 	var sky: CanvasLayer = $Sky
 	var gradient := Gradient.new()
-	if _level_index == 1:
-		gradient.set_color(0, Color(0.22, 0.48, 0.95))
-		gradient.set_color(1, Color(0.68, 0.86, 1.0))
-	else:
-		gradient.set_color(0, Color(0.13, 0.06, 0.25))
-		gradient.set_color(1, Color(1.0, 0.55, 0.32))
+	gradient.set_color(0, sky_top)
+	gradient.set_color(1, sky_bottom)
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient
 	texture.width = 8
@@ -136,16 +98,15 @@ func _build_sky() -> void:
 
 func _build_background() -> void:
 	var bg: ParallaxBackground = $Background
-	var tint := Color(1.0, 1.0, 1.0) if _level_index == 1 else Color(1.0, 0.78, 0.68)
 	_add_parallax_layer(bg, "res://assets/sprites/cloud.png", 0.12, [
 		Vector2(160, 230), Vector2(720, 150), Vector2(1220, 270), Vector2(1720, 170),
-	], 0.9, tint)
+	], 0.9, background_tint)
 	_add_parallax_layer(bg, "res://assets/sprites/hill.png", 0.3, [
 		Vector2(240, 940), Vector2(1010, 910), Vector2(1740, 950),
-	], 1.0, tint)
+	], 1.0, background_tint)
 	_add_parallax_layer(bg, "res://assets/sprites/bush.png", 0.5, [
 		Vector2(90, 930), Vector2(640, 925), Vector2(1180, 935), Vector2(1690, 928),
-	], 0.8, tint)
+	], 0.8, background_tint)
 
 
 func _add_parallax_layer(bg: ParallaxBackground, path: String, motion: float, positions: Array, sprite_scale: float, tint: Color) -> void:
@@ -165,97 +126,51 @@ func _add_parallax_layer(bg: ParallaxBackground, path: String, motion: float, po
 		layer.add_child(sprite)
 
 
-func _spawn_map_entities() -> void:
-	for cell in data.find_all("?"):
-		_spawn_block(cell, "coin")
-	for cell in data.find_all("M"):
-		_spawn_block(cell, "mushroom")
-	for cell in data.find_all("b"):
-		var brick := BRICK_BLOCK_SCENE.instantiate()
-		entities.add_child(brick)
-		brick.global_position = _cell_bottom(cell)
-	for cell in data.find_all("G"):
-		var goomba := GOOMBA_SCENE.instantiate()
-		entities.add_child(goomba)
-		goomba.global_position = _cell_bottom(cell)
-	for cell in data.find_all("K"):
-		var koopa := KOOPA_SCENE.instantiate()
-		entities.add_child(koopa)
-		koopa.global_position = _cell_bottom(cell)
-	for cell in data.find_all("C"):
-		var coin := COIN_SCENE.instantiate()
-		coin.position = _cell_bottom(cell)
-		entities.add_child(coin)
-	for cell in data.find_all("P"):
-		var pipe := PIPE_SCENE.instantiate()
-		pipe.set("pipe_height_tiles", LevelData.GROUND_ROW - cell.y)
-		entities.add_child(pipe)
-		pipe.global_position = Vector2(cell.x * TILE + TILE, LevelData.GROUND_ROW * TILE)
-	for cell in data.find_all("H"):
-		var checkpoint := CHECKPOINT_SCENE.instantiate()
-		entities.add_child(checkpoint)
-		checkpoint.global_position = _cell_bottom(cell)
-	for cell in data.find_all("T"):
-		var castle := CASTLE_SCENE.instantiate()
-		entities.add_child(castle)
-		castle.global_position = Vector2(cell.x * TILE + TILE * 0.5, LevelData.GROUND_ROW * TILE)
-	for cell in data.find_all("F"):
-		var goal := GOAL_SCENE.instantiate()
-		entities.add_child(goal)
-		goal.global_position = _cell_bottom(cell)
-		_goal = goal
-		goal.connect("reached", Callable(self, "_on_goal_reached"))
-
-
-func _spawn_block(cell: Vector2i, content: String) -> void:
-	var block := ITEM_BLOCK_SCENE.instantiate()
-	block.set("content", content)
-	entities.add_child(block)
-	block.global_position = _cell_bottom(cell)
-
-
 func _spawn_player() -> void:
-	var start_cell := Vector2i(2, LevelData.GROUND_ROW - 1)
-	var starts := data.find_all("S")
-	if not starts.is_empty():
-		start_cell = starts[0]
-	var spawn_x := start_cell.x * TILE + TILE * 0.5
+	var start := get_node_or_null("Start") as Marker2D
+	var spawn := Vector2(TILE * 2 + TILE * 0.5, 15.0 * TILE - 1.0)
+	if start != null:
+		spawn = Vector2(start.position.x, start.position.y - 1.0)
 	if GameState.checkpoint_active:
-		spawn_x = GameState.checkpoint_x
-		start_cell.x = int(spawn_x / TILE)
-	var surface := _find_ground_surface(int(spawn_x / TILE))
-	var spawn_y := surface * TILE - 1.0
+		spawn = _checkpoint_spawn(spawn)
 	player = PLAYER_SCENE.instantiate()
 	entities.add_child(player)
-	player.global_position = Vector2(spawn_x, spawn_y)
+	player.global_position = spawn
 	player.call("reset_for_spawn")
 	player.died.connect(_on_player_died)
 
 
-func _find_ground_surface(tile_x: int) -> int:
-	# Scan from the bottom up: the first solid hit is the surface the player can
-	# stand on, even when a floating block/pipe is above the same column.
-	for x in range(tile_x - 2, tile_x + 3):
-		var tx := clampi(x, 0, data.width - 1)
-		var surface := -1
-		# Walk up the contiguous solid column from the ground: a floating block
-		# above a gap must not win, while a staircase/pipe top must.
-		for ty in range(LevelData.GROUND_ROW, -1, -1):
-			if not data.is_solid_cell(tx, ty):
-				break
-			surface = ty
-		if surface >= 0:
-			return surface
-	return LevelData.GROUND_ROW
+func _checkpoint_spawn(start_spawn: Vector2) -> Vector2:
+	var best: Node2D = null
+	var best_distance := INF
+	for node in get_tree().get_nodes_in_group("checkpoints"):
+		if not (node is Node2D) or node == self or not is_ancestor_of(node):
+			continue
+		var candidate := node as Node2D
+		var distance := absf(candidate.global_position.x - GameState.checkpoint_x)
+		if distance < best_distance:
+			best_distance = distance
+			best = candidate
+	if best != null:
+		return Vector2(best.global_position.x, best.global_position.y - 1.0)
+	# No checkpoint prop in this scene: find the first layer-1 surface under the saved x.
+	var space := get_world_2d().direct_space_state
+	if space != null:
+		var from := Vector2(GameState.checkpoint_x, 0.0)
+		var to := Vector2(GameState.checkpoint_x, float(map_size.y * TILE) + 1000.0)
+		var query := PhysicsRayQueryParameters2D.create(from, to, 1)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			var hit_position: Vector2 = hit.get("position", Vector2.ZERO)
+			return Vector2(GameState.checkpoint_x, hit_position.y - 1.0)
+	return Vector2(GameState.checkpoint_x, start_spawn.y)
 
 
 func _setup_camera() -> void:
-	camera.set_level_bounds(data.pixel_width(), data.pixel_height())
+	camera.set_level_bounds(map_size.x * TILE, map_size.y * TILE)
 	camera.follow(player)
-
-
-func _cell_bottom(cell: Vector2i) -> Vector2:
-	return Vector2(cell.x * TILE + TILE * 0.5, (cell.y + 1) * TILE)
 
 
 func _on_goal_reached() -> void:

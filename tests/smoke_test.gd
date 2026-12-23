@@ -13,7 +13,7 @@ func _ready() -> void:
 	monitor.set_script(load("res://tests/result_monitor.gd"))
 	get_tree().root.add_child.call_deferred(monitor)
 	GameState.level_index = 1
-	level = load("res://scenes/levels/level.tscn").instantiate()
+	level = load(GameState.level_scene_path(1)).instantiate()
 	add_child(level)
 	await get_tree().physics_frame
 	player = level.get("player")
@@ -21,8 +21,8 @@ func _ready() -> void:
 		print("FAIL player missing")
 		get_tree().quit(1)
 		return
-	var map_data = level.get("data")
-	print("T1 map w=%d h=%d level_index=%d" % [map_data.width, map_data.height, GameState.level_index])
+	var map_size: Vector2i = level.get("map_size")
+	print("T1 map w=%d h=%d level_index=%d" % [map_size.x, map_size.y, GameState.level_index])
 	var entities := level.get_node("Entities")
 	print("T1 entities=%d" % entities.get_child_count())
 	score_start = GameState.score

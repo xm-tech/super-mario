@@ -1,0 +1,32 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/blocks/spike.gd" id="1_spike"]
+[ext_resource type="Texture2D" path="res://assets/sprites/block_used.png" id="2_base"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hurt"]
+size = Vector2(56, 44)
+
+[node name="Spike" type="StaticBody2D" groups=["hazards"]]
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("1_spike")
+
+[node name="Base" type="Sprite2D" parent="."]
+modulate = Color(0.35, 0.36, 0.42, 1)
+position = Vector2(0, -5)
+scale = Vector2(0.94, 0.16)
+texture = ExtResource("2_base")
+
+[node name="Teeth" type="Polygon2D" parent="."]
+color = Color(0.78, 0.8, 0.86, 1)
+polygon = PackedVector2Array(-28, -6, -21, -40, -14, -6, -7, -40, 0, -6, 7, -40, 14, -6, 21, -40, 28, -6)
+
+[node name="Hurtbox" type="Area2D" parent="."]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+monitorable = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+position = Vector2(0, -26)
+shape = SubResource("RectangleShape2D_hurt")

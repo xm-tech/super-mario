@@ -20,6 +20,7 @@ const COYOTE_TIME := 0.1
 const JUMP_BUFFER := 0.12
 const HURT_TIME := 0.35
 const INVINCIBLE_TIME := 1.8
+const STAR_TIME := 8.0
 const DEATH_DELAY := 1.6
 const BIG_SCALE := 1.34
 const WALK_FRAMES := 8
@@ -32,12 +33,15 @@ const SPRITE_BASE_Y := -56.0
 var state: State = State.NORMAL
 var is_big := false
 var facing := 1
+## True while star power is active: immune to damage and defeats enemies on contact.
+var star_active := false
 
 var _coyote := 0.0
 var _jump_buffer := 0.0
 var _jumped_this_frame := false
 var _hurt_timer := 0.0
 var _invincible_timer := 0.0
+var _star_timer := 0.0
 var _death_timer := 0.0
 var _death_emitted := false
 var _form_tween: Tween
@@ -122,6 +126,7 @@ func _physics_process(delta: float) -> void:
 	_handle_head_bumps()
 	_update_animation(input_dir)
 	_update_invincibility(delta)
+	_update_star(delta)
 
 
 func _apply_horizontal(input_dir: float, delta: float) -> void:
@@ -192,6 +197,26 @@ func _update_invincibility(delta: float) -> void:
 		sprite.modulate.a = 0.35 if fmod(_invincible_timer, 0.16) < 0.08 else 1.0
 
 
+func _update_star(delta: float) -> void:
+	if _star_timer <= 0.0:
+		return
+	_star_touch_enemies()
+	_star_timer -= delta
+	if _star_timer <= 0.0:
+		star_active = false
+		sprite.modulate = Color(1, 1, 1, 1)
+		return
+	star_active = true
+	sprite.modulate = Color.from_hsv(fmod(_star_timer * 2.5, 1.0), 0.65, 1.0, 1.0)
+
+
+func _star_touch_enemies() -> void:
+	for area in hurtbox.get_overlapping_areas():
+		var source := area.get_parent()
+		if source != null and source.has_method("_stomped"):
+			source.call("_stomped", self)
+
+
 func _physics_dead(delta: float) -> void:
 	_death_timer += delta
 	velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
@@ -205,7 +230,14 @@ func _on_hurtbox_area_entered(area: Area2D) -> void:
 	if state == State.DEAD or state == State.WIN:
 		return
 	var source := area.get_parent()
-	if source != null and source.has_method("player_contact"):
+	if source == null:
+		return
+	if _star_timer > 0.0:
+		# Star power: enemy contact defeats the enemy; hazards are harmless.
+		if source.has_method("_stomped"):
+			source.call("_stomped", self)
+		return
+	if source.has_method("player_contact"):
 		source.player_contact(self)
 
 
@@ -219,6 +251,8 @@ func reset_for_spawn() -> void:
 	_death_emitted = false
 	_hurt_timer = 0.0
 	_invincible_timer = 0.0
+	_star_timer = 0.0
+	star_active = false
 	_coyote = 0.0
 	_jump_buffer = 0.0
 	_jumped_this_frame = false
@@ -230,6 +264,13 @@ func reset_for_spawn() -> void:
 func bounce(strength: float = 820.0) -> void:
 	velocity.y = -strength
 	_coyote = 0.0
+
+
+## Star power: immune to damage and defeats enemies on contact for `duration` s.
+func start_star(duration: float = STAR_TIME) -> void:
+	_star_timer = duration
+	star_active = true
+	_invincible_timer = 0.0
 
 
 func grow() -> void:
@@ -253,7 +294,7 @@ func shrink() -> void:
 
 
 func hurt(from_position: Vector2) -> void:
-	if state == State.DEAD or state == State.WIN or _invincible_timer > 0.0:
+	if state == State.DEAD or state == State.WIN or _invincible_timer > 0.0 or _star_timer > 0.0:
 		return
 	var direction := signf(global_position.x - from_position.x)
 	if direction == 0.0:
@@ -274,11 +315,13 @@ func die() -> void:
 	state = State.DEAD
 	_death_timer = 0.0
 	_death_emitted = false
+	_star_timer = 0.0
+	star_active = false
 	hurtbox.set_deferred("monitoring", false)
 	collision_layer = 0
 	collision_mask = 0
 	velocity = Vector2(0.0, -980.0)
-	sprite.modulate.a = 1.0
+	sprite.modulate = Color(1, 1, 1, 1)
 	sprite.speed_scale = 1.0
 	_play_anim("hurt")
 	AudioManager.play_sfx("death")
