@@ -1,0 +1,18 @@
+{
+  "requests": [
+    {
+      "prompt": "16-bit SNES pixel art game key art illustration, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, full-bleed scene, no text, no watermark. The explorer from Picture 1, with the same orange explorer hat with goggles on the brim, green scarf, teal jacket, dark slate-blue trousers, brown ankle boots and pale yellow fingerless gloves, runs to the right across bright green rolling hills, side view, full body, dynamic running pose with one arm forward. Blue sky with fluffy white clouds, a golden question mark block floating in the air ahead of the explorer, distant green hills.",
+      "reference_images": [
+        {
+          "url": "https://matrix-internal-cn.oss-cn-shanghai.aliyuncs.com/user_file_upload_tmp/2026-12-22/5089385e-aaab-46be-99ab-e466a604acac.png",
+          "mime_type": "image/png"
+        }
+      ],
+      "aspect_ratio": "16:9",
+      "area": "2K",
+      "n": 1,
+      "output_format": "png",
+      "output_file": "hero_title_bg"
+    }
+  ]
+}

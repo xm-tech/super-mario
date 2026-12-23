@@ -1,0 +1,18 @@
+{
+  "requests": [
+    {
+      "prompt": "Picture 1 is the character reference. Draw the same character in the same style: 16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark. A young explorer adventurer: orange explorer hat with goggles pushed up on the brim, green scarf, teal jacket, dark slate-blue trousers, brown ankle boots, pale yellow fingerless gloves, clean-shaven face, side view facing right, full body. Hurt pose: standing upright on both feet with the legs together, body leaning slightly backward, both arms raised close to the chest, dizzy expression with mouth open. Keep the whole figure narrow and upright.",
+      "reference_images": [
+        {
+          "url": "https://matrix-internal-cn.oss-cn-shanghai.aliyuncs.com/user_file_upload_tmp/2026-12-22/aea57180-4f07-425c-a7fa-797062c97e35.png",
+          "mime_type": "image/png"
+        }
+      ],
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "n": 1,
+      "output_format": "png",
+      "output_file": "hero_hurt_2"
+    }
+  ]
+}

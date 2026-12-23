@@ -1,0 +1,231 @@
+{
+  "out_dir": "art/processed/hero",
+  "palette_colors": 32,
+  "outline_rgb": [
+    2,
+    2,
+    1
+  ],
+  "target_face_w_px": 12.513,
+  "static": {
+    "idle": {
+      "source_size": [
+        317,
+        913
+      ],
+      "face_w_src": 102,
+      "scale": 0.12267,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        39,
+        112
+      ],
+      "torso_center_src_x": 16.76,
+      "torso_offset_px": -0.24,
+      "source": "art/raw/hero_anchor/anchor_1.png"
+    },
+    "jump": {
+      "source_size": [
+        380,
+        833
+      ],
+      "face_w_src": 106,
+      "scale": 0.11804,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        45,
+        98
+      ],
+      "torso_center_src_x": 28.53,
+      "torso_offset_px": -0.47,
+      "source": "art/raw/hero_anchor/jump_2.png"
+    },
+    "hurt": {
+      "source_size": [
+        341,
+        912
+      ],
+      "face_w_src": 105,
+      "scale": 0.11917,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        41,
+        109
+      ],
+      "torso_center_src_x": 13.82,
+      "torso_offset_px": -0.18,
+      "source": "art/raw/hero_anchor/hurt_2.png"
+    }
+  },
+  "walk": {
+    "frames_used": [
+      21,
+      25,
+      28,
+      32,
+      35,
+      39,
+      43,
+      46
+    ],
+    "cycle": {
+      "start": 21,
+      "period": 29,
+      "loop_iou": 0.9384,
+      "step_iou_std": 0.0294,
+      "half_cycle_iou": 0.6199,
+      "score": 0.909,
+      "worst_pick_shrink": 0.0
+    },
+    "frames_total": 124,
+    "frames_usable": 118,
+    "frames_skipped": [
+      {
+        "frame": 54,
+        "reason": "frame54: needs 10% shrink to fit 96x112; regenerate a more compact pose or widen the canvas"
+      },
+      {
+        "frame": 67,
+        "reason": "frame67: needs 10% shrink to fit 96x112; regenerate a more compact pose or widen the canvas"
+      },
+      {
+        "frame": 96,
+        "reason": "frame96: needs 16% shrink to fit 96x112; regenerate a more compact pose or widen the canvas"
+      },
+      {
+        "frame": 98,
+        "reason": "frame98: needs 16% shrink to fit 96x112; regenerate a more compact pose or widen the canvas"
+      },
+      {
+        "frame": 99,
+        "reason": "frame99: needs 16% shrink to fit 96x112; regenerate a more compact pose or widen the canvas"
+      },
+      {
+        "frame": 103,
+        "reason": "frame103: needs 5% shrink to fit 96x112; regenerate a more compact pose or widen the canvas"
+      }
+    ],
+    "per_frame": [
+      {
+        "source_size": [
+          290,
+          679
+        ],
+        "face_w_src": 77,
+        "scale": 0.1625,
+        "shrink_to_fit": 0.0,
+        "placed_size": [
+          47,
+          110
+        ],
+        "torso_center_src_x": 20.31,
+        "torso_offset_px": 0.31
+      },
+      {
+        "source_size": [
+          240,
+          688
+        ],
+        "face_w_src": 77,
+        "scale": 0.1625,
+        "shrink_to_fit": 0.0,
+        "placed_size": [
+          39,
+          112
+        ],
+        "torso_center_src_x": 18.16,
+        "torso_offset_px": 0.16
+      },
+      {
+        "source_size": [
+          274,
+          683
+        ],
+        "face_w_src": 77,
+        "scale": 0.1625,
+        "shrink_to_fit": 0.0,
+        "placed_size": [
+          45,
+          111
+        ],
+        "torso_center_src_x": 21.9,
+        "torso_offset_px": -0.1
+      },
+      {
+        "source_size": [
+          406,
+          670
+        ],
+        "face_w_src": 78,
+        "scale": 0.16042,
+        "shrink_to_fit": 0.0,
+        "placed_size": [
+          65,
+          107
+        ],
+        "torso_center_src_x": 28.04,
+        "torso_offset_px": 0.04
+      },
+      {
+        "source_size": [
+          343,
+          674
+        ],
+        "face_w_src": 76,
+        "scale": 0.16464,
+        "shrink_to_fit": 0.0,
+        "placed_size": [
+          56,
+          111
+        ],
+        "torso_center_src_x": 26.15,
+        "torso_offset_px": 0.15
+      },
+      {
+        "source_size": [
+          237,
+          680
+        ],
+        "face_w_src": 78,
+        "scale": 0.16042,
+        "shrink_to_fit": 0.0,
+        "placed_size": [
+          38,
+          109
+        ],
+        "torso_center_src_x": 19.02,
+        "torso_offset_px": 0.02
+      },
+      {
+        "source_size": [
+          290,
+          677
+        ],
+        "face_w_src": 77,
+        "scale": 0.1625,
+        "shrink_to_fit": 0.0,
+        "placed_size": [
+          47,
+          110
+        ],
+        "torso_center_src_x": 19.15,
+        "torso_offset_px": 0.15
+      },
+      {
+        "source_size": [
+          375,
+          671
+        ],
+        "face_w_src": 76,
+        "scale": 0.16464,
+        "shrink_to_fit": 0.0,
+        "placed_size": [
+          62,
+          110
+        ],
+        "torso_center_src_x": 22.69,
+        "torso_offset_px": -0.31
+      }
+    ]
+  }
+}
