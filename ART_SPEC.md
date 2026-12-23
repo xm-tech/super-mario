@@ -1,6 +1,6 @@
 # ART SPEC — Super Mario: Pixel Adventure
 
-You are the art producer for a Godot 4.7 side-scrolling platformer at 1920×1080.
+You are the art producer for a Godot 4.8 side-scrolling platformer at 1920×1080.
 All art is generated locally with ComfyUI (FLUX.2 Klein 4B) and processed into
 game-ready PNGs. The game code is being written in parallel by the lead; **do not
 edit any `.gd`, `.tscn`, `.tres`, or `project.godot` files**. You own `art/`,
@@ -11,7 +11,7 @@ edit any `.gd`, `.tscn`, `.tres`, or `project.godot` files**. You own `art/`,
 - ComfyUI: `http://127.0.0.1:8188`, v0.39.2, FLUX.2 Klein 4B on Apple MPS.
 - Helper: `python3 tools/comfy_gen.py --prompt "..." --width 1024 --height 1024 --steps 8 --cfg 5 --seed 1234 --out art/raw/name.png`
   - It submits, polls, downloads and prints JSON. One image ≈ 1–2 min warm. Do NOT
-	run several in parallel; the server is single-queue.
+    run several in parallel; the server is single-queue.
   - 8 steps is enough for small assets; use 12–16 for the title art and walk sheet.
 - Post-processing MUST use the ComfyUI venv Python (has PIL 12 + numpy):
   `/Users/maxiongmiao/ComfyUI-Installs/ComfyUI/ComfyUI/.venv/bin/python`
@@ -72,6 +72,8 @@ LANCZOS + light unsharp; do not leave soft photographic edges.
 | 18 | `assets/tiles/atlas_terrain.png` | **128×128** (2×2 of 64×64) | quadrants: TL grass-top ground, TR dirt, BL brick, BR stone. Generate 4 textures, downscale to 64, compose. Tiles must read as game tiles (flat, top-light). |
 | 19 | `assets/sprites/title_bg.png` | **1920×1080** | key art: the hero running across bright green hills, blue sky, clouds, golden ? block, dynamic, no text. Shipped file: generated with the anchor frame as reference (`art/raw/hero_title/hero_title_bg.png`, 2720×1536), centre-cropped to 16:9 and resized to 1920×1080. |
 | 20 | `assets/sprites/coin_popup.png` | **32×48** | small gold coin for the block-pop effect (reuse #7 downscaled is fine) |
+| 21 | `assets/sprites/goomba_walk.png` | 8 frames × **96×101** (768×101) | Built by `tools/build_enemy_from_video.py` from one H3-Max first/last-frame walk video of the anchor frame (`art/raw/enemy_anchor/goomba_anchor_clean.png` → `art/raw/enemy_video/h3_walk_goomba_20261224.mp4`); see "Enemy walk rebuild" below. |
+| 22 | `assets/sprites/koopa_walk.png` | 8 frames × **96×134** (768×134) | same builder, anchor `art/raw/koopa_raw.png`, video `art/raw/enemy_video/h3_walk_koopa_20261224.mp4`. |
 
 Also generate (optional, only after the mandatory list is done):
 - `assets/sprites/player_big_walk.png` (8 × 96×160) and `player_big_idle.png` (96×160) — same hero but super/tall form. If skipped, the game scales the small art, which is acceptable.
@@ -104,9 +106,9 @@ Also generate (optional, only after the mandatory list is done):
 
 - [ ] Every mandatory path exists, is RGBA (sprites), and has the exact listed size.
 - [ ] No magenta pixels remain in any sprite (`python` check: count pixels with
-	  R>200,B>200,G<60 == 0).
+      R>200,B>200,G<60 == 0).
 - [ ] Walk strip has 8 distinct consistent frames, no clipping, feet on the ground line,
-	  and passes the cross-frame consistency checks in `tools/verify_walk.py`.
+      and passes the cross-frame consistency checks in `tools/verify_walk.py`.
 - [ ] Tiles look like a coherent set; atlas is exactly 128×128.
 - [ ] Contact sheet reviewed visually; report any asset you consider weak.
 - [ ] All raw generations kept under `art/raw/` with descriptive names.
@@ -141,13 +143,13 @@ position drifted from frame to frame (the head slid ~7px sideways against the to
 4. **Deterministic post-process** — `tools/build_hero_from_video.py`:
    - key the magenta background, keep the main components, crop to the alpha bbox;
    - scale every frame by the **face width** (largest skin blob), never by bounding-box
-	 height, so the head-to-body ratio is identical in every frame;
+     height, so the head-to-body ratio is identical in every frame;
    - centre the teal jacket (torso) on the canvas and drop the feet on the ground line;
    - snap every opaque colour onto one 32-colour palette built from idle/jump/hurt;
    - paint the outermost 1px alpha ring with the palette's darkest colour;
    - pick one walk cycle whose window is contiguous in original frame numbers, whose end
-	 pose matches its start pose, and which actually moves (a standing-still tail segment
-	 scores a near-perfect loop and would otherwise win); sample 8 evenly spaced phases.
+     pose matches its start pose, and which actually moves (a standing-still tail segment
+     scores a near-perfect loop and would otherwise win); sample 8 evenly spaced phases.
    Output is **8 frames × 96×112 = 768×112**.
 5. The Player plays the sheet at 14fps (`WALK_FRAMES = 8`, 96px slices). Idle stays
    64×112; every sheet is torso-centred, so the character does not shift or change
@@ -187,3 +189,52 @@ cycle at 14fps, i.e. roughly 55% of the travel is sliding. Matching the ground e
 the chest-width metric
 includes the swinging sleeves, so its range is ~3px rather than ~1px; the rear leg is drawn
 in a very dark shade in two frames.
+
+## Enemy walk rebuild (2026-12)
+
+The goomba and koopa used to be single-frame sprites animated by a code-driven squash/widen
+wobble on a `Sprite2D`, which read as stiff. They now use real 8-frame walk cycles built by
+the same pipeline as the hero: **anchor frame + H3-Max first/last-frame walk video +
+deterministic post-process** (`tools/build_enemy_from_video.py`).
+
+1. **Anchor frames** — the existing raw art: `art/raw/enemy_anchor/goomba_anchor_clean.png`
+   (a copy of `art/raw/goomba_raw.png` with the ground shadow removed; the original is
+   untouched) and `art/raw/koopa_raw.png`.
+2. **Walk videos** — one MiniMax-H3-Max task each (768P, 5 s, `reference_type: first_frame`,
+   `input_image` = `last_frame_image` = the anchor frame). Requests and clips are archived in
+   `art/raw/enemy_video/` (`h3_request_goomba.json`, `h3_request_koopa.json`,
+   `h3_walk_goomba_20261224.mp4`, `h3_walk_koopa_20261224.mp4`). Each clip contains several
+   complete cycles, 124 frames at 24 fps.
+3. **Deterministic post-process** — same helpers as the hero builder (keying, palette snap,
+   1px outline, cycle selection), with normalisation rules that fit these enemies:
+   - ONE constant scale for every frame, derived from the video's first frame (the anchor),
+     so the character keeps the size of the existing single-frame sprite and cannot pump;
+   - a constant horizontal mapping (the anchor's bbox centre maps to the canvas centre), so
+     the body does not jitter sideways while the legs move;
+   - every frame's lowest opaque row is placed on the canvas bottom row, so the planted foot
+     is always on the ground line and the body bob stays visible;
+   - snap every opaque colour onto one 32-colour palette built from the anchor image and
+     paint the outermost 1px alpha ring with the palette's darkest colour;
+   - pick one contiguous, closed, actually-moving cycle with the hero's `pick_cycle`, sample
+     8 evenly spaced phases, then rotate the loop so sheet frame 0 is the sampled phase
+     closest to the anchor pose.
+   Output is **8 frames × 96×101 = 768×101** (goomba) and **8 frames × 96×134 = 768×134**
+   (koopa). The builder is deterministic: rebuilding gives byte-identical sheets.
+4. The enemies play the sheet through an `AnimatedSprite2D` whose `SpriteFrames` are built
+   in code at `_ready()` (8 `AtlasTexture` slices, looping), at 5.65 fps (goomba, 1.4167 s
+   cycle) and 8 fps (koopa, 1.0 s cycle). The single-frame `goomba.png` / `koopa.png` stay as
+   a fallback when a sheet is missing. The stomp squash is still code-driven (scale and
+   position tweened together so the bottom edge stays on the ground).
+
+Verification:
+- `tools/verify_art.py`: exact sizes, RGBA, no magenta.
+- `tests/enemy_anim_test.tscn`: sheet exists, has 8 frames of `sheet_width / 8`, fps and loop
+  wired, all 8 frames visited, freeze on pause, feet error <= 1px at spawn / walking /
+  turn-around / every stomp frame, `flip_h` matches direction, stomp squashes and frees.
+
+Preview: `art/captures/enemy/*_walk_8f.gif`, `art/captures/enemy/*_walk_8f_preview_8x.png`;
+metrics: `art/processed/enemy/*_metrics.json`.
+
+Known limitations: the goomba swivels between three-quarter and profile across its cycle
+(source motion, not a sampling artefact), and its cap top bobs ~5px; the koopa's art width
+varies 67–82px across the cycle because of the stride, while head and shell stay locked.

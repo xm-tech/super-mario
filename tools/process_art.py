@@ -42,6 +42,14 @@ HERO_ASSETS = {
     "assets/sprites/player_hurt.png": (64, 112),
 }
 
+# Same for the enemy walk sheets: tools/build_enemy_from_video.py builds them
+# from the enemy anchor frames and one H3-Max walk video each, so this script
+# must never overwrite them. They stay listed in the manifest.
+ENEMY_ASSETS = {
+    "assets/sprites/goomba_walk.png": (768, 101),
+    "assets/sprites/koopa_walk.png": (768, 134),
+}
+
 # mode: "sprite" (trim/fit/bottom), "tile" (center-square/fill 64), "scene" (plain resize),
 #       "strip" (multi-frame strip), "atlas"
 TARGETS = [
@@ -567,6 +575,19 @@ def main():
             "size": list(size),
             "source_prompt": "original 16-bit explorer hero (anchor frame + H3-Max walk video)",
             "builder": "tools/build_hero_from_video.py",
+        })
+    enemy_entries = {}
+    if os.path.exists(hero_path):
+        with open(hero_path) as f:
+            for it in json.load(f).get("items", []):
+                if it.get("path") in ENEMY_ASSETS:
+                    enemy_entries[it["path"]] = it
+    for path, size in ENEMY_ASSETS.items():
+        manifest["items"].append(enemy_entries.get(path) or {
+            "path": path,
+            "size": list(size),
+            "source_prompt": "enemy anchor frame + H3-Max first/last-frame walk video",
+            "builder": "tools/build_enemy_from_video.py",
         })
     with open(os.path.join(SPR, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)

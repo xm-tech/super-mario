@@ -224,6 +224,48 @@
       "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, shiny gold coin with an embossed star emblem, front view, single coin, thick dark outline, no text",
       "seed": 1234,
       "raw": "art/raw/coin_raw.png"
+    },
+    {
+      "path": "assets/sprites/goomba_walk.png",
+      "size": [
+        768,
+        101
+      ],
+      "source_prompt": "FL2VA:\nHow the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the 5.00-second mark of the target video.\n\nintegrated_multimodal_description: [Shot 1] 16-bit pixel art character animation, crisp chunky pixels, thick dark outlines, bright saturated colors, flat even lighting. Static locked-off camera with no zoom, no pan and no camera movement at all; the framing and the plain solid pure magenta background (#FF00FF) stay exactly as in Picture 1 for the whole shot, with no shadow and no ground line. The character from Picture 1, a grumpy brown mushroom-shaped enemy with a wide brown mushroom cap carrying three pale spots and a red-orange underside, a round brown body with an angry face (white eyes under dark purple angry brows, a downturned mouth), two short brown arms and two short brown legs with three-toed feet, keeps the same design, the same cap size, the same proportions, the same outline weight and the same colors for the whole shot. Starting from the exact pose of Picture 1, the character starts walking in place on the spot, keeping the same three-quarter view and the same facing direction toward the right as in Picture 1, full body always inside the frame: the short legs alternate in a steady even rhythm, the front foot lands, the back foot pushes off and lifts, the arms swing in opposition to the legs, the body bobs slightly up and down, and the cap and face stay level and keep their size and position. The character never travels left or right and never leaves the center of the frame. The motion is continuous and evenly paced and repeats the same walking cycle several times, and the final pose settles exactly on Picture 2, the same pose as the first frame.\n\noverall_soundscape: Light rhythmic footsteps on a flat floor, no voice and no other sounds.\n\nnon_diegetic_music: N/A\n",
+      "model": "MiniMax-H3-Max",
+      "duration": 5,
+      "resolution": "768P",
+      "mode": "first_frame + last_frame (anchor frame)",
+      "provider_task_id": "477194071196196",
+      "node_id": "477193347232804",
+      "raw": [
+        "art/raw/enemy_anchor/goomba_anchor_clean.png",
+        "art/raw/enemy_video/h3_walk_goomba_20261224.mp4"
+      ],
+      "builder": "tools/build_enemy_from_video.py",
+      "cycle_seconds": 1.4167,
+      "anim_fps": 5.65
+    },
+    {
+      "path": "assets/sprites/koopa_walk.png",
+      "size": [
+        768,
+        134
+      ],
+      "source_prompt": "FL2VA:\nHow the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the 5.00-second mark of the target video.\n\nintegrated_multimodal_description: [Shot 1] 16-bit pixel art character animation, crisp chunky pixels, thick dark outlines, bright saturated colors, flat even lighting. Static locked-off camera with no zoom, no pan and no camera movement at all; the framing and the plain solid pure magenta background (#FF00FF) stay exactly as in Picture 1 for the whole shot, with no shadow and no ground line. The character from Picture 1, a green turtle enemy standing upright with a green head with one big dark eye and a rounded snout, a yellow shell with orange rim lines on its back, green arms and legs and red shoes, keeps the same design, the same head size, the same proportions, the same outline weight and the same colors for the whole shot. Starting from the exact pose of Picture 1, the character starts walking in place on the spot, side view, facing right, full body always inside the frame: the legs alternate in a steady even rhythm, the front foot lands, the back foot pushes off and lifts, the arms swing in opposition to the legs, the body bobs slightly up and down, and the head and shell stay level and keep their size and position. The character never travels left or right and never leaves the center of the frame. The motion is continuous and evenly paced and repeats the same walking cycle several times, and the final pose settles exactly on Picture 2, the same pose as the first frame.\n\noverall_soundscape: Light rhythmic footsteps on a flat floor, no voice and no other sounds.\n\nnon_diegetic_music: N/A\n",
+      "model": "MiniMax-H3-Max",
+      "duration": 5,
+      "resolution": "768P",
+      "mode": "first_frame + last_frame (anchor frame)",
+      "provider_task_id": "477194151260705",
+      "node_id": "477193288974813",
+      "raw": [
+        "art/raw/koopa_raw.png",
+        "art/raw/enemy_video/h3_walk_koopa_20261224.mp4"
+      ],
+      "builder": "tools/build_enemy_from_video.py",
+      "cycle_seconds": 1.0,
+      "anim_fps": 8.0
     }
   ]
 }

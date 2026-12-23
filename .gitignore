@@ -39,3 +39,6 @@ art/raw/cn_walk_ipa/
 art/raw/*download*.log
 art/raw/comfy_restart*.log
 art/raw/mref_*.png
+
+# Download landing dir for generated videos (archived under art/raw/*_video/)
+videos/

@@ -177,7 +177,7 @@ level 2 [大]  同上
 
 两关合计 123 枚金币，"100 金币 +1 命"第一次成为可达成目标（重做前两关共 33 枚）。
 
-回归测试：`tests/level_data_test.tscn`（34 项）、`tests/physics_probe.tscn`（跳跃包络 + 二段跳 + coyote + 墙/坑实测），以及原有的 smoke / item / enemy / respawn / death_flow / pause 全部通过。
+回归测试：`tests/level_data_test.tscn`（当时 34 项，现为 42 项）、`tests/physics_probe.tscn`（跳跃包络 + 二段跳 + coyote + 墙/坑实测），以及原有的 smoke / item / enemy / respawn / death_flow / pause 全部通过。
 
 ## 引擎内复验（2026-12，第二轮）
 
@@ -203,7 +203,7 @@ level 2 [大]  同上
                                       1-2 终点 4 格坑          walk-edge
 ```
 
-`LEVEL_JUMP checks=13 failures=0`，其余测试（level_data 34 项、smoke / item / enemy / respawn / death_flow / pause）全部 0 失败。
+`LEVEL_JUMP checks=13 failures=0`，其余测试（level_data 当时 34 项、smoke / item / enemy / respawn / death_flow / pause）全部 0 失败。
 
 ## 第三轮：外部改写与加载器免疫（2026-12）
 
@@ -222,11 +222,13 @@ level 2 [大]  同上
 
 仓库里的地图仍然必须是无 tab 的规范形式——`analyze_level.py` 的 lint 与 `level_data_test` 继续拒绝 tab。tab 宽 4 是这次改写实际使用的宽度；若某个编辑器用别的 tab 宽，展开后仍会错位，此时警告会提示重新生成。
 
-改写修复后的复验：分析器两关 × 大小体型全绿（终点可达、0 金币不可达、0 奖励块不可顶、检查点可达、0 软锁、0 lint，1-1 `hop` / 1-2 `run-jump`）；`level_jump_test` 13/13；`level_data_test` 34 项全过；smoke / item / enemy / respawn / death_flow / pause 均 0 失败。
+改写修复后的复验：分析器两关 × 大小体型全绿（终点可达、0 金币不可达、0 奖励块不可顶、检查点可达、0 软锁、0 lint，1-1 `hop` / 1-2 `run-jump`）；`level_jump_test` 13/13；`level_data_test` 当时 34 项全过；smoke / item / enemy / respawn / death_flow / pause 均 0 失败。
 
 ## 第四轮：把空白从格式里去掉（2026-12）
 
-第三轮复验结束不到两小时，两个关卡文件**第三次**被外部进程改写（11:46，仍是 71 / 82 个 tab）。第三轮已经写明"根因在格式本身：行首空格是数据"，但采取的措施仍然是检测与兜底，没有动格式，所以同一个缺陷照样复发。
+第三轮复验结束不到两小时，两个关卡文件**第三次**被改写（11:46，仍是 71 / 82 个 tab）。第三轮已经写明"根因在格式本身：行首空格是数据"，但采取的措施仍然是检测与兜底，没有动格式，所以同一个缺陷照样复发。
+
+改写来源后来查清了：不是外部编辑器，而是 **Godot 脚本编辑器自己的 `text_editor/behavior/files/convert_indent_on_save`**（默认开启）。它对保存的任何文件生效，不只是脚本，会把每 4 个行首空格换成一个 tab——markdown 也一样（上游 issue [godotengine/godot#86092](https://github.com/godotengine/godot/issues/86092)）。`.editorconfig` 拦不住它。详见 `EDITOR_NOTES.md`。
 
 做法：空格子改写成显式字符 `.`，地图文件不再含任何空白——没有空格、没有 tab、没有行尾空白，每行按满宽写出。编辑器既没有缩进可以转成 tab，也没有行尾空白可以裁掉，这一类改写不再有落点。
 
@@ -239,6 +241,8 @@ level 2 [大]  同上
 | 文档 | `.editorconfig` 改为只防编辑器把空白加回来；README 说明新格式与旧格式兼容 |
 
 网格等价性：重新生成的两张地图与 HEAD 逐格相同（`.` 与空格视为同一空格子，按宽度补齐后 0 格差异），文件里空格与 tab 均为 0；`analyze_level.py` 两关 × 大小体型全绿、0 lint。
+
+当前状态（2026-12 末）：`level_data_test` 42 项、全部 11 个 headless 测试 0 失败（level_data / smoke / item / enemy / respawn / mushroom_move / respawn_form / enemy_anim / death_flow / pause / level_jump 13/13）。
 
 残留风险与守卫口径：编辑器仍可能增删字符，而不是只改空白。实测各类的守卫如下。
 

@@ -1,0 +1,273 @@
+{
+  "enemy": "goomba",
+  "anchor": "art/raw/enemy_anchor/goomba_anchor_clean.png",
+  "video": "videos/板栗仔行走循环.mp4",
+  "sheet": "assets/sprites/goomba_walk.png",
+  "video_fps": 24.0,
+  "frames_total": 124,
+  "scale": 0.22482,
+  "effective_scale": 0.22526,
+  "scaled_frame_size": [
+    173,
+    173
+  ],
+  "canvas": [
+    96,
+    101
+  ],
+  "sheet_size": [
+    768,
+    101
+  ],
+  "palette_colors": 32,
+  "outline_rgb": [
+    0,
+    0,
+    0
+  ],
+  "anchor_frame_art_height_px": 96,
+  "anchor_frame_art_width_px": 78,
+  "cycle_window_start": 51,
+  "cycle_phase_offset": 5,
+  "frames_used": [
+    72,
+    77,
+    81,
+    51,
+    55,
+    59,
+    64,
+    68
+  ],
+  "cycle": {
+    "start": 51,
+    "period": 34,
+    "loop_iou": 0.9948,
+    "step_iou_std": 0.0192,
+    "half_cycle_iou": 0.8295,
+    "score": 0.9756,
+    "worst_pick_shrink": 0.0
+  },
+  "cycle_seconds": 1.4167,
+  "suggested_anim_fps": 5.65,
+  "picked_art_height_px": [
+    97,
+    97,
+    100,
+    99,
+    97,
+    98,
+    101,
+    100
+  ],
+  "picked_art_width_px": [
+    78,
+    78,
+    78,
+    78,
+    78,
+    78,
+    78,
+    78
+  ],
+  "picked_alpha_area": [
+    4519,
+    4503,
+    4419,
+    4596,
+    4739,
+    4599,
+    4493,
+    4506
+  ],
+  "art_height_range": [
+    97,
+    101
+  ],
+  "art_width_range": [
+    78,
+    78
+  ],
+  "alpha_area_range": [
+    4419,
+    4739
+  ],
+  "alpha_area_rel_spread": 0.0704,
+  "picked_step_iou": [
+    0.8942,
+    0.8332,
+    0.8805,
+    0.8394,
+    0.8628,
+    0.8517,
+    0.8478,
+    0.8479
+  ],
+  "picked_anchor_iou": [
+    0.8779,
+    0.8155,
+    0.699,
+    0.7562,
+    0.8691,
+    0.7736,
+    0.6942,
+    0.7698
+  ],
+  "loop_iou": 0.9892,
+  "first_last_iou": 0.8479,
+  "magenta_pixels": 0,
+  "per_frame": [
+    {
+      "source_bbox": [
+        213,
+        151,
+        558,
+        580
+      ],
+      "placed_bbox": [
+        9,
+        4,
+        87,
+        101
+      ],
+      "art_height_px": 97,
+      "art_width_px": 78,
+      "x_offset": -39,
+      "y_offset": -30,
+      "clipped": false
+    },
+    {
+      "source_bbox": [
+        212,
+        144,
+        558,
+        578
+      ],
+      "placed_bbox": [
+        9,
+        4,
+        87,
+        101
+      ],
+      "art_height_px": 97,
+      "art_width_px": 78,
+      "x_offset": -39,
+      "y_offset": -29,
+      "clipped": false
+    },
+    {
+      "source_bbox": [
+        212,
+        133,
+        559,
+        578
+      ],
+      "placed_bbox": [
+        9,
+        1,
+        87,
+        101
+      ],
+      "art_height_px": 100,
+      "art_width_px": 78,
+      "x_offset": -39,
+      "y_offset": -29,
+      "clipped": false
+    },
+    {
+      "source_bbox": [
+        213,
+        138,
+        558,
+        578
+      ],
+      "placed_bbox": [
+        9,
+        2,
+        87,
+        101
+      ],
+      "art_height_px": 99,
+      "art_width_px": 78,
+      "x_offset": -39,
+      "y_offset": -29,
+      "clipped": false
+    },
+    {
+      "source_bbox": [
+        213,
+        152,
+        558,
+        583
+      ],
+      "placed_bbox": [
+        9,
+        4,
+        87,
+        101
+      ],
+      "art_height_px": 97,
+      "art_width_px": 78,
+      "x_offset": -39,
+      "y_offset": -30,
+      "clipped": false
+    },
+    {
+      "source_bbox": [
+        212,
+        144,
+        558,
+        584
+      ],
+      "placed_bbox": [
+        9,
+        3,
+        87,
+        101
+      ],
+      "art_height_px": 98,
+      "art_width_px": 78,
+      "x_offset": -39,
+      "y_offset": -30,
+      "clipped": false
+    },
+    {
+      "source_bbox": [
+        212,
+        134,
+        559,
+        584
+      ],
+      "placed_bbox": [
+        9,
+        0,
+        87,
+        101
+      ],
+      "art_height_px": 101,
+      "art_width_px": 78,
+      "x_offset": -39,
+      "y_offset": -30,
+      "clipped": false
+    },
+    {
+      "source_bbox": [
+        212,
+        138,
+        558,
+        584
+      ],
+      "placed_bbox": [
+        9,
+        1,
+        87,
+        101
+      ],
+      "art_height_px": 100,
+      "art_width_px": 78,
+      "x_offset": -39,
+      "y_offset": -30,
+      "clipped": false
+    }
+  ]
+}

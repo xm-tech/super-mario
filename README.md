@@ -1,6 +1,6 @@
 # Super Mario: Pixel Adventure
 
-用 **Godot 4.7** 复刻的横版超级马里奥风格平台游戏。1920×1080 设计分辨率、像素美术、chiptune 音乐，包含两关、金币/砖块/道具、板栗仔与乌龟、检查点、旗杆结算和完整菜单流程。
+用 **Godot 4.8** 复刻的横版超级马里奥风格平台游戏。1920×1080 设计分辨率、像素美术、chiptune 音乐，包含两关、金币/砖块/道具、板栗仔与乌龟、检查点、旗杆结算和完整菜单流程。
 
 ![Level 1](art/captures/capture_l1_start.png)
 
@@ -12,7 +12,7 @@
 
 ## 运行
 
-- 引擎：Godot **4.7.2**（`config_version=5`，GL Compatibility 渲染器）。
+- 引擎：Godot **4.8**（`config_version=5`，GL Compatibility 渲染器）。
 - 直接运行：
 
 ```bash
@@ -28,15 +28,15 @@ godot --path .
 godot --headless --path . --import
 ```
 
-## 已导出（macOS）
+## 导出（macOS）
 
-`build/SuperMarioPixelAdventure.zip` 是可直接运行的 macOS 应用（Godot 4.7.2 release 模板，universal）。解压后打开 `Super Mario- Pixel Adventure.app`；本构建未签名，若 Gatekeeper 拦截请右键 → 打开。也可用 `./run.sh` 直接从源码启动。
-
-重新导出：
+仓库里不包含导出产物（`build/` 在 `.gitignore` 里）。要得到可直接运行的应用，自己导出：
 
 ```bash
 godot --headless --path . --export-release "macOS" build/SuperMarioPixelAdventure.zip
 ```
+
+解压后打开 `Super Mario- Pixel Adventure.app`；未签名的构建若被 Gatekeeper 拦截，右键 → 打开。也可以用 `./run.sh` 直接从源码启动。
 
 ## 操作
 
@@ -86,15 +86,15 @@ godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 关键�
 ```
 main_menu / level / win_screen / game_over
   level.tscn
-	Sky (CanvasLayer, 渐变天空)
-	Background (ParallaxBackground, 云/山丘/灌木)
-	Terrain (TileMapLayer, 运行时根据 ASCII + 图集生成碰撞)
-	Entities (Node2D, 运行时生成)
-	  Player / Goomba / Koopa / Coin / Mushroom / ItemBlock / BrickBlock / Pipe
-	  Goal / Checkpoint / Castle / 各种 Effect
-	Camera2D (平滑跟随 + 前瞻 + 纵向夹取)
-	HUD (CanvasLayer)
-	PauseMenu (CanvasLayer, process_mode=ALWAYS)
+    Sky (CanvasLayer, 渐变天空)
+    Background (ParallaxBackground, 云/山丘/灌木)
+    Terrain (TileMapLayer, 运行时根据 ASCII + 图集生成碰撞)
+    Entities (Node2D, 运行时生成)
+      Player / Goomba / Koopa / Coin / Mushroom / ItemBlock / BrickBlock / Pipe
+      Goal / Checkpoint / Castle / 各种 Effect
+    Camera2D (平滑跟随 + 前瞻 + 纵向夹取)
+    HUD (CanvasLayer)
+    PauseMenu (CanvasLayer, process_mode=ALWAYS)
 ```
 
 设计原则：
@@ -121,9 +121,11 @@ main_menu / level / win_screen / game_over
 - `tools/build_walk_from_flux.py`：旧版构建器，仅作历史参考，不再产出线上资产。
 - `tools/build_hero_from_video.py`：**当前主角构建器**。以原创探险家锚点帧（`art/raw/hero_anchor/anchor_1.png`）为唯一身份来源：idle 直接取自锚点帧，jump/hurt 取自以锚点帧为参考图生成的两张姿势图，walk 来自一段 H3-Max 首尾帧走路视频（`art/raw/hero_video/h3_walk_20261223.mp4`）。所有帧走同一条确定性管线：扣品红背景 → **按脸部宽度缩放**（不用包围盒高度，头身比逐帧恒定）→ 青色夹克（躯干）对齐画布中心、脚底贴底边 → 吸附到 idle/jump/hurt 的 32 色联合色板 → 统一 1px 外描边；走路帧在原始帧号上要求窗口连续、首尾姿势闭合且**必须真有运动**，均匀取 8 相位。输出 8 帧 × 96×112 = 768×112、指标 `hero_metrics.json` 与 4× 预览。`tools/verify_walk.py` 与 `tests/walk_anim_test.tscn` 做自动验收。
 - 风格提示词、精确尺寸和验收标准见 `ART_SPEC.md`；生成原图在 `art/raw/`，处理结果在 `assets/sprites/`、`assets/tiles/`、`assets/sprites/title_bg.png`。
-- 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 768×112（8×96×112）；敌人、金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
+- 替换美术只需保持**文件名与尺寸**：玩家 `player_idle/jump/hurt.png` 64×112、`player_walk.png` 768×112（8×96×112）；敌人 `goomba_walk.png` 768×101（8×96×101）、`koopa_walk.png` 768×134（8×96×134），单帧兜底 `goomba.png` 96×96、`koopa.png` 96×128；金币、方块、水管、旗子、城堡、云/山/灌木；`assets/tiles/atlas_terrain.png` 128×128（左上草皮、右上泥土、左下砖、右下石块）。
 
 **主角重做（2026-12）**：主角已换成**原创 16-bit 探险家**（橙帽 + 护目镜、绿围巾、青色夹克、深灰蓝长裤、棕色短靴、浅黄露指手套）。原因是生成模型拒绝渲染知名角色，且旧 4 帧行走条由 4 张独立生成图拼成，头部尺寸、身体比例与头部位置逐帧漂移（头部相对躯干横向跳动约 7px）。当前方案为 **原创锚点帧 + H3-Max 首尾帧走路视频 + 确定性后处理**：`build_hero_from_video.py` 按脸部宽度缩放、躯干居中、脚底贴底、吸附 32 色联合色板、统一 1px 描边，并在视频里选出一个连续、闭合且真正有运动的周期，均匀取 8 相位。成品 **8 帧 × 96×112 = 768×112**，游戏内 14fps 播放（`player.gd` 按 8 帧切 sheet，`WALK_FRAMES = 8`）。idle 仍是 64×112，所有贴图按躯干中心对齐，切换动画时角色不位移。验收除步态断言外，包含跨帧一致性（头部宽高极差 ≤1px、头部轮廓 IoU ≥0.85、躯干中心极差 ≤1.5px、头部相对躯干摆幅 ≤4px、alpha 面积变异系数 ≤8%、相邻帧与闭环 IoU、统一色板、与 idle 头部的一致性）。预览见 `art/captures/hero/walk_8f.gif`、`art/captures/hero/walk_8f_preview_8x.png`；指标见 `art/processed/hero/hero_metrics.json` 与 `art/captures/walk_metrics.json`。旧角色贴图归档在 `art/legacy_player/`。
+
+**敌人动画重做（2026-12）**：板栗仔与乌龟原先只有单帧贴图，靠代码对 `Sprite2D` 做挤压/拉宽摆动来"走路"，观感僵硬。现在按主角同一套管线重做：**锚点帧 + H3-Max 首尾帧走路视频 + 确定性后处理**（`tools/build_enemy_from_video.py`）。与主角构建器的差别只有归一化规则：敌人视频里角色大小与位置是锁定的，所以**所有帧用同一个缩放系数**（由视频首帧即锚点帧推出，角色尺寸与原单帧贴图一致）、**水平映射恒定**（身体不会左右抖）、**每帧最低不透明行贴画布底边**（着地脚始终在地面线上，身体起伏保留）；随后吸附锚点色板、统一 1px 描边，并在视频里选出一个连续、闭合且真正有运动的周期均匀取 8 相位，再把相位旋转到与锚点姿势最接近的一帧作为第 0 帧。成品 `goomba_walk.png` **8 帧 × 96×101 = 768×101**、`koopa_walk.png` **8 帧 × 96×134 = 768×134**；游戏内由 `enemy_base.gd` 在 `_ready()` 里切成 8 个 `AtlasTexture` 播放（板栗仔 5.65fps、乌龟 8fps，对应视频里实测的 1.4167s / 1.0s 周期），单帧贴图 `goomba.png` / `koopa.png` 保留作兜底。踩扁仍是代码挤压（缩放与位置同步补间，脚底不离地）。预览见 `art/captures/enemy/*_walk_8f.gif` 与 `*_walk_8f_preview_8x.png`，指标见 `art/processed/enemy/*_metrics.json`；视频与请求体归档在 `art/raw/enemy_video/`。
 
 > 视频模型路线早期用**旧角色**做锚点帧试过两次，都被服务端输出内容审核拦下（`1027 output new_sensitive`），没有产出视频；换成原创探险家锚点帧后一次成功（任务 `476897735365149`，768P，5 秒）。
 
@@ -148,6 +150,9 @@ godot --headless --path . tests/pause_test.tscn        # 暂停覆盖层开/关
 godot --headless --path . tests/death_flow_test.tscn   # 死亡扣命/Game Over/重开/通关
 godot --headless --path . tests/enemy_test.tscn        # 敌人踩踏判定
 godot --headless --path . tests/item_test.tscn         # 金币/蘑菇/顶砖/破砖
+godot --headless --path . tests/mushroom_move_test.tscn # 蘑菇道具必须走下问号块、落在实地、不掉进坑
+godot --headless --path . tests/respawn_form_test.tscn  # 变大死亡复活后脚贴地、形态不跨实例串
+godot --headless --path . tests/enemy_anim_test.tscn    # 板栗仔/乌龟 8 帧行走 sheet 接入、8 帧全部走到、暂停冻结、踩扁全程脚底贴地、朝向正确
 godot --headless --path . tests/walk_anim_test.tscn    # 行走 8 帧/768×112/跨帧一致性/摆臂摆腿
 godot --headless --path . tests/respawn_test.tscn      # 每条命/检查点复活落在地面
 godot --headless --path . tests/level_data_test.tscn   # 关卡 ASCII 无空白、满宽、实体落在地图给的格子里

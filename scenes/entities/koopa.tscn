@@ -16,10 +16,12 @@ script = ExtResource("1_enemy")
 move_speed = 54.0
 score_value = 200
 edge_turn = true
+walk_sheet_path = "res://assets/sprites/koopa_walk.png"
+walk_fps = 8.0
+fallback_texture = ExtResource("2_tex")
 
-[node name="Sprite" type="Sprite2D" parent="."]
-position = Vector2(0, -64)
-texture = ExtResource("2_tex")
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, -67)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, -56)
