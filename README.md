@@ -1,6 +1,6 @@
 # Super Mario: Pixel Adventure
 
-用 **Godot 4.8** 复刻的横版超级马里奥风格平台游戏。1920×1080 设计分辨率、像素美术、chiptune 音乐，包含两关、金币/砖块/道具、板栗仔与乌龟、检查点、旗杆结算和完整菜单流程。
+用 **Godot 4.8** 复刻的横版超级马里奥风格平台游戏。1920×1080 设计分辨率、像素美术、chiptune 音乐，包含三关、金币/砖块/道具、板栗仔与乌龟、弹簧/尖刺/移动平台等机关、检查点、旗杆结算和完整菜单流程。
 
 ![Level 1](art/captures/capture_l1_start.png)
 
@@ -22,7 +22,7 @@ godot --path .
 ```
 
 - 主场景：`scenes/ui/main_menu.tscn`。窗口默认 1280×720 缩放显示，内部渲染分辨率为 **1920×1080**（`display/window/size/viewport_width/height`），可在项目设置或窗口设置里全屏。
-- 首轮启动建议先 `--import` 让 Godot 导入 `assets/` 下的 PNG/WAV：
+- 首轮启动 / 全新检出必须先 `--import` 让 Godot 导入 `assets/` 下的 PNG/WAV 并生成类缓存，否则全局类（`Level`、`LevelMapExport`、`LevelData` 等）解析不到：
 
 ```bash
 godot --headless --path . --import
@@ -52,31 +52,99 @@ godot --headless --path . --export-release "macOS" build/SuperMarioPixelAdventur
 
 ## 玩法内容
 
-- **1-1 草原**（204 列，教学）：按"先教一个动作、再让它变难"排节拍——贴地金币与问号块 → 蘑菇与第一只板栗仔 → 2 格坑 → 1→2→3 阶梯 → 2 格/3 格水管 → 可站上去的砖平台 → 3 格坑 → 石台与悬空蘑菇块 → 砖块走廊 → 5 级阶梯与旗杆。**全程不需要助跑**。
-- **1-2 黄昏**（210 列，进阶）：把 1-1 学过的动作组合提速——**4 格助跑坑**、跨坑砖桥与桥上的乌龟、阶梯峡谷、三块平台跨 5 格坑、敌人走廊、5 格高塔（塔顶必须助跑跳到对面石台）、终点冲刺。**必须掌握助跑跳**。通关后进入 COURSE CLEAR。
-- 生命 3 条，死亡扣命并从检查点复活；时间 300 秒；金币 100 枚 +1 命（两关合计 123 枚，可达成）；大/小形态、受伤缩小、无敌闪烁、踩敌反弹、顶砖/破砖、旗杆按剩余时间加分。
+- **1-1 草原**（282×20，教学）：最难动作 `hop`（只需走跳，全程不需要助跑）。隐藏砖惊喜、弹簧 → 秘密高台、移动平台浅坑、可选高路上的 2 枚尖刺。
+- **1-2 黄昏**（292×20，助跑）：最难动作 `run-jump`（必须掌握助跑跳）。弹簧 → 助跑高台、5 格无底坑、地面尖刺、1UP 秘密区。
+- **1-3 综合**（288×20，综合关）：最难动作 `run-jump`。全部新元素同场：飞行 / 跳跃敌人、无敌星 + 敌人堆、弹簧 + 移动平台组合、6 格坑终局考核。通关 1-3 后进入 COURSE CLEAR。
+- 生命 3 条，死亡扣命并从检查点复活；时间 300 秒；金币 100 枚 +1 命（三关地图合计 276 枚金币，可达成）；大/小形态、受伤缩小、无敌闪烁、无敌星（8 秒，侧碰消灭敌人、仍可踩敌）、踩敌反弹、顶砖/破砖、隐藏砖、多金币砖（可连顶 10 次）、1UP 块、弹簧、尖刺、移动平台、旗杆按剩余时间加分。
 - 最高分写入 `user://save.cfg`，标题/结算界面显示。
 
-## 关卡设计门禁
+## 关卡制作流程（v2：ASCII ↔ 场景双向同步）
 
-关卡是 `resources/levels/level_*.txt` 的 20 行 ASCII 地图，由 `tools/gen_levels.py` 生成。改关卡后必须过这几道检查：
+关卡有**两侧**，两侧都认：
+
+- `resources/levels/level_<N>.txt`：20 行 ASCII 地图，按列索引的字符网格，空格子写 `.`，全图无空白。
+- `scenes/levels/level_<N>.tscn`：烘焙好的场景，可在 Godot 编辑器里直接打开、可视化编辑。
+- `resources/levels/sync_state.json`：同步状态，记录上一次同步时两侧文件字节的 sha256，**要提交**（不是本地产物）。
+
+`tools/sync_levels.gd` 根据状态文件决定谁覆盖谁：
+
+| 两侧状态 | 动作 |
+|---|---|
+| 都没变 | `up-to-date`，跳过 |
+| 只有地图变 | 烘焙：地图覆盖场景 |
+| 只有场景变 | 导出：场景覆盖地图 |
+| 两侧都变 | 报 `CONFLICT`、打印行列级差异、非 0 退出，不写冲突关卡的任何文件；需用 `--prefer map`（烘焙）或 `--prefer scene`（导出）明确胜方 |
+| 没有状态记录 | 以 ASCII 为准（烘焙） |
+| 只有一侧 | 补另一侧：只有地图 → 烘焙；只有场景 → 导出 |
+
+`--verify` 只检查不写文件：把场景导出到内存，与地图逐字节比对；`tools/check_levels.sh` 第 1 步就用它。
+
+**关卡自动发现**：所有工具、`GameState.LEVEL_COUNT`、`LevelData`、分析器默认列表都扫描 `scenes/levels/level_<N>.tscn` 与 `resources/levels/level_<N>.txt`（取并集、按 N 排序），**没有硬编码关卡编号**。**加一关** = 放一个 `resources/levels/level_N.txt` + 跑一次同步，**不需要改任何代码**（1-3 就是这样加的：Phase 3 新增 1-3 时 `tools/` 与 `scripts/` 零改动）。
+
+**表现属性留在场景侧**：`music` / `sky_top` / `sky_bottom` / `background_tint` / `intro_message` 不进入地图；烘焙时保留旧场景的这五个属性，新场景用默认值。`map_size` 由地图推导。
+
+日常流程：改 ASCII 地图 → 跑同步（烘焙场景）；或在编辑器里改场景 → 跑同步（导出地图）；然后过门禁：
 
 ```bash
-python3 tools/gen_levels.py        # 重新生成（写盘后会回读校验，拒绝空格与 tab）
+tools/check_levels.sh             # 一键门禁（14 步，全部通过时输出 LEVEL GATE OK）
+
+# 或分步：
+godot --headless --path . --script res://tools/sync_levels.gd             # 双向同步（冲突时按提示加 --prefer map|scene）
+godot --headless --path . --script res://tools/sync_levels.gd -- --verify  # 只校验两侧逐字节一致，不写文件
 python3 tools/analyze_level.py     # 静态可达性 + 设计 lint，必须全部通过
-godot --headless --fixed-fps 60 --path . tests/level_data_test.tscn   # 地图/实体落位回归
+godot --headless --fixed-fps 60 --path . tests/level_data_test.tscn   # 地图/实体落位回归 + parity + 常量一致性
 godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 关键跳跃在真实引擎里重放
 ```
 
-`analyze_level.py` 用 `player.gd` 的真实常量做 60Hz 物理模拟，重建运行时碰撞世界（地块、?/M/b 方块、水管），对**小形态（100px）和大形态（148px）各跑一遍**，要求：终点可达、所有金币可吃、所有 ?/M 奖励块可顶、两个检查点可达、没有"进得去出不来"的软锁、无 lint 问题。它还会报出通关必须掌握的最难动作；起跳时身体已经悬空的跳跃会被单独记成 `walk+coyote` / `run+coyote`，不会混进普通跳跃里。
+门禁 `tools/check_levels.sh` 现在 **14 步**：① `sync --verify` ② 分析器 ③ `level_data_test` ④ `level_jump_test` ⑤ smoke ⑥ item ⑦ enemy ⑧ respawn ⑨ mushroom_move ⑩ respawn_form ⑪ enemy_anim ⑫ death_flow ⑬ pause ⑭ `elements_test`。全部通过输出 `LEVEL GATE OK`。
 
-`tests/level_jump_test.tscn` 补分析器的盲区：分析器是独立物理模型，而模型允许在平台边缘外侧起跳，容易把"必须走出边缘再按跳"当成普通跳跃。这个测试启动**真实关卡场景 + 真实玩家 + 真实输入**，把两关 13 个关键跳跃各按"走跳 → 贴边走跳 → 走跳+coyote → 助跑跳 → 贴边助跑跳 → 助跑+coyote"试一遍，报出每个跳跃真正需要的最低技巧，并要求它不超过关卡承诺的上限（1-1 为走跳，1-2 为助跑跳）。1-2 高塔的蘑菇块原本悬在塔顶正上方，就是这个测试发现的。
+### 图例（单字符，参数靠位置表达）
 
-地图按字符索引列，**空格子写成显式字符 `.`，整张地图不含任何空白**：没有行首缩进可被转成 tab，也没有行尾空白可被裁掉，所以任何编辑器格式化都改不动网格。空格表示空格子的旧格式仍然能加载——`scripts/resources/level_data.gd` 在 `parse_text()` 里把 `.` 归一化成空格，内存里的表示不变，tab 仍按 4 宽展开并打警告作为兜底。`tests/level_data_test.tscn` 断言地图文件里既没有 tab 也没有空格、每行都是满宽，并断言旧格式副本与被 tab 化的副本都解析出同一张网格；`analyze_level.py` 的 lint 把空格和 tab 都列为错误。
+地图高度固定 **20 行**，空格子写 `.`，全图无空白：
+
+| 类别 | 字符 | 含义 |
+|---|---|---|
+| 地形 | `X` | 草皮 |
+| | `D` | 泥土 |
+| | `B` | 砖地块 |
+| | `=` | 石块 |
+| 方块 | `?` | 金币块（`content = coin`） |
+| | `M` | 蘑菇块（`content = mushroom`） |
+| | `1` | 1UP 块（`content = one_up`） |
+| | `*` | 无敌星块（`content = star`） |
+| | `h` | 隐藏砖（`content = coin`，`hidden = true`）：出现前无碰撞，只有从下方顶才出现 |
+| | `b` | 砖块 |
+| | `o` | 多金币砖：可连顶 10 次 |
+| 机关 / 危险物 | `w` | 弹簧：弹起速度 `SPRING_VELOCITY = -1900` |
+| | `n` | 尖刺：碰到按敌人接触规则受伤（大形态缩小、小形态死亡） |
+| | `m` + `>` | 移动平台起点 + 终点标记（见下方配对规则） |
+| | `P` | 管道：高度 = `15 − 所在行`（行号 0 起，1..3），必须在地面行 row 15 |
+| 敌人 | `G` | 栗子（Goomba） |
+| | `K` | 乌龟（Koopa） |
+| | `L` | 飞行敌人（Flyer） |
+| | `J` | 跳跃敌人（Hopper） |
+| 其它 | `C` | 金币 |
+| | `S` | 出生点 |
+| | `H` | 检查点 |
+| | `T` | 城堡 |
+| | `F` | 旗杆 |
+
+位置参数与实现要点：
+
+- 移动平台 `m` 与 `>` 配对：同一行右侧最近的 `>`，否则同一列下方最近的 `>`；终点格必须为空。场景里 `MovingPlatform.target_offset` 必须是整格偏移。运行时碰撞体 64×16，速度 96 px/s，两端各停 0.4 s，是 `AnimatableBody2D`，会带着站在上面的玩家走。
+- 管道 `P` 占 2 列，高度 = 15 − 所在行（1..3），必须放在地面行。
+- `item_block` 的 `hidden` 是动态属性：`CanvasItem` 原生已有同名 `hidden` 信号，所以它通过 `_get_property_list` / `_get` / `_set` 暴露，脚本里必须用 `get("hidden")` / `set("hidden", ...)` 访问，**不能写 `node.hidden`**。
+- 导出器对表达不了的情况**硬失败**（临时文件 + 回读校验 + 原子替换，失败非 0 退出且不落盘）：未知节点类型 / 字符、实体不在格点、格子冲突、管道不在地面行或高度不在 1..3、`ItemBlock.content` 不在 `{coin, mushroom, one_up, star}`（隐藏砖只能是 `coin`）、`S` / `F` / `T` 数量不为 1、移动平台缺终点或终点被占 / 配对不符。
+
+`analyze_level.py` 从 `resources/levels/physics_constants.json`（**17 个键**，含 `spring_velocity`；由 `player.gd` 与 `spring.gd` 导出，可用 `--constants <path>` 覆盖）读取真实常量，做 60Hz 物理模拟，重建运行时碰撞世界（地块、方块、管道、弹簧、尖刺、隐藏砖、移动平台路径），对**小形态（100px）和大形态（148px）各跑一遍**，要求：终点可达、所有金币可吃、所有奖励块（`?` / `M` / `1` / `*` / `h` / `o`）可顶、两个检查点可达、没有"进得去出不来"的软锁、无 lint 问题；常量文件缺失、缺键或值非数字会报错并以非 0 退出。它还会报出通关必须掌握的最难动作、`spring jumps`（弹簧辅助跳跃）和 `platform-dependent jumps`（依赖移动平台路径的跳跃）；起跳时身体已经悬空的跳跃会被单独记成 `walk+coyote` / `run+coyote`，不会混进普通跳跃里。**注意**：分析器把移动平台路径的每一格都当作可站立面，偏乐观，`platform-dependent jumps` 必须用 `level_jump_test` 的真实引擎用例复核。分析器不建模敌人，敌人堆 / 无敌星 / 飞行 / 跳跃敌人的公平性没有自动化验证。
+
+`tests/level_jump_test.tscn` 补分析器的盲区：分析器是独立物理模型，而模型允许在平台边缘外侧起跳，容易把"必须走出边缘再按跳"当成普通跳跃。这个测试启动**真实关卡场景 + 真实玩家 + 真实输入**，把三关 **32 个**关键跳跃（原 13 例 + 1-1 / 1-2 各 5 例 + 1-3 9 例）各按"走跳 → 贴边走跳 → 走跳+coyote → 助跑跳 → 贴边助跑跳 → 助跑+coyote"试一遍，报出每个跳跃真正需要的最低技巧，并要求它不超过关卡承诺的上限（1-1 为走跳，1-2 / 1-3 为助跑跳）。1-2 高塔的蘑菇块原本悬在塔顶正上方，就是这个测试发现的。
+
+地图按字符索引列，**空格子写成显式字符 `.`，整张地图不含任何空白**：没有行首缩进可被转成 tab，也没有行尾空白可被裁掉，所以任何编辑器格式化都改不动网格。地图现在由双向同步维护：场景侧改动由 `tools/sync_levels.gd` 经 `tools/export_level_map.gd` 导出，地图侧改动由它经 `tools/bake_level_from_map.gd` 烘焙，两侧逐字节一致由 `--verify` 与 `tests/level_data_test.tscn` 把关。空格表示空格子的旧格式仍然能加载——`scripts/resources/level_data.gd` 在 `parse_text()` 里把 `.` 归一化成空格，内存里的表示不变，tab 仍按 4 宽展开并打警告作为兜底。`tests/level_data_test.tscn` 断言地图文件里既没有 tab 也没有空格、每行都是满宽，并断言旧格式副本与被 tab 化的副本都解析出同一张网格；`analyze_level.py` 的 lint 把空格和 tab 都列为错误。
 
 改动始于 2026-12：地图原本用行首空格表示空格子，外部编辑器（当时机器上只有 VS Code 在运行）先后三次把前导空格改写成 tab，静默挪动了关卡里所有物体。前两轮只做了检测与加载器兜底，文件仍会被改写；第三轮才把空白从格式里彻底去掉。完整过程见 [LEVEL_DESIGN_ANALYSIS.md](LEVEL_DESIGN_ANALYSIS.md)。
 
-设计约束（由 `tests/physics_probe.tscn` 与 `tests/level_jump_test.tscn` 在引擎里实测）：单跳最高 **230px = 3.6 格**（4 格墙不可越过）；3 格坑走跳可过；**4 格坑要助跑跳，或者在坑沿前约 12px 内起跳的走跳**（窗口只有 2 帧左右，正常游玩需要助跑）；row 11 的方块净空 3 格（两种形态都能从下面走、能顶、不能站），row 12 的方块净空 2 格（能站、只有小形态能从下面走）；起跳点正上方不能悬方块。
+设计约束（由 `tests/physics_probe.tscn` 与 `tests/level_jump_test.tscn` 在引擎里实测）：单跳最高 **230px = 3.6 格**（4 格墙不可越过）；3 格坑走跳可过；**4 格坑要助跑跳，或者在坑沿前约 12px 内起跳的走跳**（窗口只有 2 帧左右，正常游玩需要助跑）；1-2 / 1-3 的 5 格坑与 1-3 的 6 格终局坑按 `run-jump` 考核（分析器跳跃包络：助跑跳水平距离 399px = 6.23 格）；row 11 的方块净空 3 格（两种形态都能从下面走、能顶、不能站），row 12 的方块净空 2 格（能站、只有小形态能从下面走）；起跳点正上方不能悬方块。
 
 分析口径与重做前的完整问题清单见 [LEVEL_DESIGN_ANALYSIS.md](LEVEL_DESIGN_ANALYSIS.md)。
 
@@ -84,26 +152,29 @@ godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 关键�
 ## 场景化架构
 
 ```
-main_menu / level / win_screen / game_over
-  level.tscn
-    Sky (CanvasLayer, 渐变天空)
-    Background (ParallaxBackground, 云/山丘/灌木)
-    Terrain (TileMapLayer, 运行时根据 ASCII + 图集生成碰撞)
-    Entities (Node2D, 运行时生成)
-      Player / Goomba / Koopa / Coin / Mushroom / ItemBlock / BrickBlock / Pipe
-      Goal / Checkpoint / Castle / 各种 Effect
-    Camera2D (平滑跟随 + 前瞻 + 纵向夹取)
+main_menu / level_1 / level_2 / level_3 / win_screen / game_over
+  level_1.tscn / level_2.tscn / level_3.tscn（根节点 Level）
+    Sky (CanvasLayer, 渐变天空，根导出属性 sky_top/sky_bottom 控制颜色)
+    Background (ParallaxBackground, 云/山丘/灌木，background_tint 着色)
+    Terrain (TileMapLayer, 引用外置 resources/tiles/terrain_tileset.tres)
+    Entities (Node2D, 烘焙在场景里的实体)
+      Goomba / Koopa / Flyer / Hopper / Coin / ItemBlock / BrickBlock / CoinBrick
+      Spring / Spike / MovingPlatform / Pipe / Goal / Checkpoint / Castle / 各种 Effect
+    Start (Marker2D, 出生点)
+    Camera2D (平滑跟随 + 前瞻 + 纵向夹取，边界 = map_size × 64)
     HUD (CanvasLayer)
     PauseMenu (CanvasLayer, process_mode=ALWAYS)
 ```
 
+根节点 `Level` 的导出属性：`music`、`sky_top`、`sky_bottom`、`background_tint`、`intro_message`、`map_size`（单位：格）。`Level` 的 `class_name Level` 与 `const DEATH_Y := 1500.0` 是脚本常量；出生点来自根节点子节点 `Start`，检查点复活取 `checkpoints` 组里 x 最接近 `GameState.checkpoint_x` 的节点，找不到时用向下射线找 layer 1 第一个表面。运行时不再引用 `LevelData`、不再建 TileSet、不再按字符生成实体。
+
 设计原则：
 
 - **场景优先、组合优于继承**：玩家、敌人、金币、方块、特效、UI 都是独立可实例化场景；`Level` 只负责编排。
-- **数据驱动关卡**：`resources/levels/level_*.txt` 是 20 行 ASCII 地图，`LevelData` 负责解析、查询表面高度、坑位与像素宽度；`Level` 按字符生成实体。新增关卡只需加地图文件和 `GameState.LEVEL_COUNT`。
+- **双向同步、两侧都认**：`scenes/levels/level_*.tscn` 与 `resources/levels/level_*.txt` 都是可编辑的关卡来源，由 `tools/sync_levels.gd` + `resources/levels/sync_state.json` 双向同步：改地图则烘焙场景，改场景则导出地图，两侧都改则报冲突并要求 `--prefer map|scene`。`--verify` 与 `tests/level_data_test.tscn` 保证两侧逐字节一致；`sync_state.json` 必须与地图、场景一起提交。`scripts/resources/level_data.gd` 保留常量与解析，只供工具与测试使用，运行时不再依赖。
 - **autoload 只放跨场景状态**：`GameState`（分数/生命/关卡/检查点/存档）、`AudioManager`（音乐与音效池）、`Transition`（淡入淡出切场景）。玩法逻辑全部在场景脚本内，避免全局状态膨胀。
 - **信号解耦**：玩家 `died/jumped`、敌人 `stomped`、旗杆 `reached` 等通过 signal 通知 Level/HUD，不互相硬引用。
-- **调试可复现**：`tests/` 下有 headless 冒烟测试、暂停测试、死亡/通关流程测试；`scenes/debug/capture.tscn` 可在真实渲染下抓取两关截图。
+- **调试可复现**：`tests/` 下有 headless 冒烟测试、暂停测试、死亡/通关流程测试、关卡数据/跳跃/新元素测试；`scenes/debug/capture.tscn` 可在真实渲染下抓取关卡截图。
 
 ## 美术：ComfyUI 生成流程
 
@@ -145,6 +216,7 @@ main_menu / level / win_screen / game_over
 ## 测试
 
 ```bash
+tools/check_levels.sh                                 # 关卡一键门禁（14 步）：sync --verify + 分析器 + 12 项 headless 测试
 godot --headless --path . tests/smoke_test.tscn        # 移动/跳跃/金币/顶砖/踩敌/检查点/旗杆/关卡切换
 godot --headless --path . tests/pause_test.tscn        # 暂停覆盖层开/关
 godot --headless --path . tests/death_flow_test.tscn   # 死亡扣命/Game Over/重开/通关
@@ -155,8 +227,9 @@ godot --headless --path . tests/respawn_form_test.tscn  # 变大死亡复活后�
 godot --headless --path . tests/enemy_anim_test.tscn    # 板栗仔/乌龟 8 帧行走 sheet 接入、8 帧全部走到、暂停冻结、踩扁全程脚底贴地、朝向正确
 godot --headless --path . tests/walk_anim_test.tscn    # 行走 8 帧/768×112/跨帧一致性/摆臂摆腿
 godot --headless --path . tests/respawn_test.tscn      # 每条命/检查点复活落在地面
-godot --headless --path . tests/level_data_test.tscn   # 关卡 ASCII 无空白、满宽、实体落在地图给的格子里
-godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 13 个关键跳跃在真实引擎里重放，报出最低技巧
+godot --headless --path . tests/level_data_test.tscn   # 关卡 ASCII 无空白、满宽、实体落位；烘焙场景重导出与地图逐字节 parity；17 键 physics_constants.json 与运行时常量一致（含 spring_velocity）
+godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 三关 32 个关键跳跃在真实引擎里重放，报出最低技巧
+godot --headless --fixed-fps 60 --path . tests/elements_test.tscn     # 新元素行为：弹簧/尖刺/移动平台/隐藏砖/多金币砖/1UP/无敌星/飞行/跳跃敌人（79 项）
 godot --headless --fixed-fps 60 --path . tests/physics_probe.tscn   # 跳跃包络/二段跳/coyote/墙与坑实测
 python3 tools/analyze_level.py                          # 关卡可达性与设计 lint（两种体型）
 
@@ -166,9 +239,12 @@ python3 tools/analyze_level.py                          # 关卡可达性与设�
 # 仓库里的 art/captures/*.png 均为 1920x1080，重截时务必带上下面这个参数。
 godot --resolution 1920x1080 --path . scenes/debug/capture.tscn -- 1
 godot --resolution 1920x1080 --path . scenes/debug/capture.tscn -- 2
+godot --resolution 1920x1080 --path . scenes/debug/capture.tscn -- 3
 godot --resolution 1920x1080 --path . scenes/debug/ui_capture.tscn
 godot --resolution 1920x1080 --path . scenes/debug/walk_capture.tscn   # 逐帧导出行走 8 帧到 art/captures/walk_seq/
 ```
+
+本轮新元素 / 新关卡暴露并修复了两个旧测试的脆弱假设：`tests/death_flow_monitor.gd` 原本写死"第 2 关是最后一关"，加第 3 关后通关不再进入胜利画面，已改为 `GameState.level_index = GameState.LEVEL_COUNT`；`tests/enemy_test.gd` 原本取"第一个带 `player_contact` 的节点"当敌人，而尖刺也有 `player_contact`，1-1 加尖刺后会误选，已改为只在 `enemies` 组里选并优先 `goomba.tscn`。
 
 ## 构建与版本校验
 
@@ -187,12 +263,14 @@ open build/SuperMarioPixelAdventure.zip
 ## 目录
 
 ```
-scenes/     场景（levels/entities/items/blocks/world/effects/ui/debug）
-scripts/    对应脚本 + autoload + resources/level_data.gd
-resources/  关卡 ASCII、UI 主题
+scenes/     场景（levels/ 为烘焙关卡 level_1.tscn / level_2.tscn / level_3.tscn，以及 entities/items/blocks/world/effects/ui/debug）
+scripts/    对应脚本（entities/ 含 flyer/hopper，blocks/ 含 spring/spike/moving_platform/coin_brick）+ autoload + resources/level_data.gd
+resources/  levels/（ASCII 地图 level_1..3.txt + physics_constants.json + sync_state.json）、tiles/terrain_tileset.tres（外置 TileSet）、ui_theme.tres
 assets/     sprites/ tiles/ audio/ fonts/
 art/        raw/（ComfyUI 原图）、processed/（抠图中间产物）、captures/（截图）
 tools/      comfy_gen.py / process_art.py / make_audio.py / blender_walk_ref.py / extract_walk_motion.py
+            build_tileset.gd / bake_level_from_map.gd / level_map_export.gd / export_level_map.gd /
+            sync_levels.gd / export_physics_constants.gd / check_levels.sh / analyze_level.py
 tests/      headless 测试
 ART_SPEC.md 美术规格与验收清单
 ```
@@ -202,5 +280,12 @@ ART_SPEC.md 美术规格与验收清单
 - 变大形态通过缩放小形态贴图实现（未单独生成大形态帧），近看比例略粗。
 - 标题画面 `assets/sprites/title_bg.png` 已用新主角重做（原图 `art/raw/hero_title/hero_title_bg.png`，旧图归档在 `art/legacy_player/title_bg.png`）；按图像生成工具的规则我没有自行目视检查它。
 - 行走动画存在滑步（已实测，不是估算）：成品 8 帧里支撑脚每帧后退约 11px（源视频 29 帧周期内支撑脚每帧后退约 18 视频像素，按构建缩放 0.1625、每取样帧间隔 3.625 视频帧换算得 10.6px；成品图上用靴底最低行跟踪与脚部模板平移匹配复测为 11.25px / 12px），即画出来的步幅约 85–90px/周期；而 330px/s、14fps、8 帧/周期下每周期前进 188.6px，约 55% 的位移是滑出来的。完全贴地需约 30fps（跑步 520px/s 时约 47fps）；`speed_scale` 与速度成正比，滑步比例在任何速度下都是同一 ~2.2 倍，无法靠它修正。当前保留 14fps。
-- 1-2 的 4 格宽深坑按"助跑坑"设计：实测在坑沿前约 12px 内起跳的走跳也能过，但窗口只有 2 帧左右，正常游玩需要按住加速跑。
+- 分析器把移动平台路径的每一格都当作可站立面（**偏乐观**）：真实平台只有 64×16 宽、速度 96 px/s、两端各停 0.4 s。报告里有 `platform-dependent jumps` 统计（1-1 大小形态均 88 处；1-3 小形态 219 处、大形态 217 处），这些跳跃必须用 `tests/level_jump_test.tscn` 的真实引擎用例复核。
+- 分析器不建模敌人（现有板栗仔 / 乌龟也一样）：敌人堆、无敌星、飞行 / 跳跃敌人的公平性没有自动化验证。
+- 全程 headless，**没有做编辑器 GUI 目视检查**；管道高度由 `pipe.gd` 在运行时 `_ready()` 应用（脚本不是 `@tool`），所以在编辑器里看到的管道是默认高度，运行时才正确。
+- 1-1 高路上的两枚尖刺上方各加了一块 `=` 顶板：那是为了绕开旧的 `enemy_test` 选取逻辑（现已修好），属于可以后续清理的遗留设计。
+- Godot 的"保存时转换缩进"在本轮又触发过：`README.md` 12 处、`ART_SPEC.md` 9 处行首空格被改成 tab，`resources/ui_theme.tres` 被重存，均已修复。把 `.md` / `.txt` 留在 Godot 脚本编辑器里打开就可能被改坏；改完文档用脚本检查 tab，并关掉该设置（见 `EDITOR_NOTES.md`）。
+- 全新检出的工作区需要先跑一次 `godot --headless --path . --import`，否则全局类（`Level`、`LevelMapExport`、`LevelData` 等）解析不到。
+- `.tscn` 里 TileMapLayer 的格子数据是二进制块，`git diff` 不可读、冲突难合；可读的 diff 靠 `.txt`。两侧是双向同步的，改任一侧后都要跑一次 `tools/sync_levels.gd`，并把地图、场景与 `resources/levels/sync_state.json` 一起提交。
+- 1-2 / 1-3 的 4–6 格深坑按"助跑坑"设计：实测 4 格坑在坑沿前约 12px 内起跳的走跳也能过，但窗口只有 2 帧左右，正常游玩需要按住加速跑；5 格坑与 1-3 的 6 格终局坑按助跑跳考核。
 - 引擎首次启动会重新导入资源，耗时数秒；WAV 采用 Godot 默认 QOA 压缩，听感与源文件略有差异。
