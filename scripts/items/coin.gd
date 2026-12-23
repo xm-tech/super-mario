@@ -4,15 +4,20 @@ extends Area2D
 var _base_y := 0.0
 var _phase := 0.0
 var _taken := false
+var _anchored := false
 
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
-	_base_y = position.y
 	_phase = randf() * TAU
 
 
 func _process(delta: float) -> void:
+	if not _anchored:
+		# level.gd assigns the position right after add_child(), i.e. after
+		# _ready(), so the first frame is the first moment the real row is known
+		_base_y = position.y
+		_anchored = true
 	_phase += delta * 4.0
 	position.y = _base_y + sin(_phase) * 5.0
 

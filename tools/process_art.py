@@ -32,17 +32,19 @@ NEAREST = Image.Resampling.NEAREST
 FONT_PATH = os.path.join(ROOT, "assets", "fonts", "PressStart2P-Regular.ttf")
 
 # id -> (output path, (w, h), mode, raw name, processing options)
+# The hero sprites are NOT built here: tools/build_hero_from_video.py builds
+# them from the original explorer anchor frame and one H3-Max walk video, so
+# this script must never overwrite them. They stay listed in the manifest.
+HERO_ASSETS = {
+    "assets/sprites/player_walk.png": (768, 112),
+    "assets/sprites/player_idle.png": (64, 112),
+    "assets/sprites/player_jump.png": (64, 112),
+    "assets/sprites/player_hurt.png": (64, 112),
+}
+
 # mode: "sprite" (trim/fit/bottom), "tile" (center-square/fill 64), "scene" (plain resize),
-#       "strip" (4-frame walk), "atlas"
+#       "strip" (multi-frame strip), "atlas"
 TARGETS = [
-    ("player_walk", "assets/sprites/player_walk.png", (384, 112), "strip",
-     "mref_a_501.png", {}),
-    ("player_idle", "assets/sprites/player_idle.png", (64, 112), "sprite",
-     "player_idle_raw.png", {}),
-    ("player_jump", "assets/sprites/player_jump.png", (64, 112), "sprite",
-     "player_jump_raw.png", {}),
-    ("player_hurt", "assets/sprites/player_hurt.png", (64, 112), "sprite",
-     "player_hurt_raw.png", {}),
     ("goomba", "assets/sprites/goomba.png", (96, 96), "sprite",
      "goomba_raw.png", {}),
     ("koopa", "assets/sprites/koopa.png", (96, 128), "sprite",
@@ -492,11 +494,6 @@ def main():
                 out = make_sprite(raw_path, size, info)
             elif mode == "scene":
                 out = make_scene(raw_path, size, info)
-            elif mode == "strip" and key == "player_walk":
-                from build_walk_from_flux import build as build_walk
-                res = build_walk()
-                out = res[0] if isinstance(res, tuple) else res
-                info["builder"] = "tools/build_walk_from_flux.py"
             elif mode == "strip":
                 out = make_strip(raw_path, size, info, frame_w=64, frame_h=112)
             elif mode == "atlas":
@@ -549,18 +546,7 @@ def main():
             "seed": gl.get("seed"),
             "raw": rel(raw_p) if raw_p else None,
         }
-        if key == "player_walk":
-            # 4-frame FLUX.2 reference sheet: the idle character is redrawn
-            # in four walk poses and post-processed to the idle/hurt/jump
-            # palette, so the walk cycle matches the idle artwork.
-            entry = {
-                "path": rel_out,
-                "size": list(size),
-                "source_prompt": "4 frames from FLUX.2 Klein multi-reference (idle sprite + OpenPose skeleton pose_a..d, seed 501); idle head + palette locked in post-process.",
-                "seed": 501,
-                "raw": [rel(os.path.join(RAW, f"mref_{p}_501.png")) for p in "abcd"],
-                "builder": "tools/build_walk_from_flux.py",
-            }
+        # the hero sprites come from tools/build_hero_from_video.py (HERO_ASSETS)
         if mode == "atlas":
             entry["raw"] = [rel(os.path.join(RAW, n)) for n in opts["tiles"]]
             entry["source_prompt"] = " || ".join(
@@ -568,6 +554,20 @@ def main():
                 ("tile_grass", "tile_dirt", "tile_brick", "tile_stone"))
             entry["seed"] = 1234
         manifest["items"].append(entry)
+    hero_path = os.path.join(SPR, "manifest.json")
+    hero_entries = {}
+    if os.path.exists(hero_path):
+        with open(hero_path) as f:
+            for it in json.load(f).get("items", []):
+                if it.get("path") in HERO_ASSETS:
+                    hero_entries[it["path"]] = it
+    for path, size in HERO_ASSETS.items():
+        manifest["items"].append(hero_entries.get(path) or {
+            "path": path,
+            "size": list(size),
+            "source_prompt": "original 16-bit explorer hero (anchor frame + H3-Max walk video)",
+            "builder": "tools/build_hero_from_video.py",
+        })
     with open(os.path.join(SPR, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
 

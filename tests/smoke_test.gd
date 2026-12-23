@@ -89,9 +89,10 @@ func _test_stomp() -> void:
 	var before := GameState.score
 	var saved_speed: float = goomba.get("move_speed")
 	goomba.set("move_speed", 0.0)
-	goomba.global_position = Vector2(2368, 960)
+	# flat, empty ground in 1-1 (column 20) so the stomp is not blocked by a prop
+	goomba.global_position = Vector2(1312, 960)
 	player.set("_invincible_timer", 0.0)
-	player.global_position = Vector2(2368, 640)
+	player.global_position = Vector2(1312, 640)
 	player.velocity = Vector2(0, 0)
 	await get_tree().create_timer(1.0).timeout
 	if is_instance_valid(goomba):

@@ -4,17 +4,17 @@
 
 
 
+                                                                                                             M
+                                                                                                          CCCCC
 
-
-						C                                                      CCC                                                                                        CCC       =
-				 CC                         CCC                                                       ???          CC                                                              ==
-					   ===                                     ==                                                        ===               =        =                             ===
-		B?B      ==          ?               =     M        =       =          b?b    ===        P                 bb         ?b?         ==        ==                  M        ====
-								  P         = =            ==       ==                                                                   ===   ==   ===                         =====
-														  ===       ===                                                                 ====        ====            P          ======
-   S        K                  G       H              K  ====       ====  G G                H              K G                     K  =====        =====   G G G             =======   F  T
-XXXXXXXXXXXXXXXX   XXXXXXXXXXXXXXXXXXXXXXXX    XXXXXXXXXXXXXXX   XXXXXXXXXXXXXXXXXXXX    XXXXXXXXXXXXXXXXXXXXXXXXX    XXXXXXXXXXXXXXXXXXXXXXXX   XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-DDDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
-DDDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
-DDDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
-DDDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDDDDDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+                                                   C                            CCCCCC                                                                                                  CCCCC
+                       CC          CCCCCC         C CCCC          CC CC CC                                    =     CCC    CCCCC                       CC   CCC                  CC         =
+        b?b           C  C    ?       K                                         b?bb?b                       ==                     CC           ?    C  C   K                  C  C       ==
+                                   bbbbbb       =    =            bb bb bb                                  ===     =      bbbbb    P                       bbb     P    CCC              ===
+        CCC                                    ==    ==                         CCCCCC                     ====     ==                                                                   ====
+   S          K                               ===    ===    H                     K   G   K   G     H     =====     ===                   G  K                                          =====     F     T
+XXXXXXXXXXXXXXXXXXXXXX    XXXXXXXXXX    XXXXXXXXXX   XXXXXXXXXXXXX     XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX    XXXXXXXX   XXXXXXXXXXXXXXXXXXXXXXX    XXXXXXXXXXXXXXX   XXXX    XXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+DDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDD    DDDDDDDDDD   DDDDDDDDDDDDD     DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDD   DDDD    DDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDD    DDDDDDDDDD   DDDDDDDDDDDDD     DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDD   DDDD    DDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDD    DDDDDDDDDD   DDDDDDDDDDDDD     DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDD   DDDD    DDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
+DDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDD    DDDDDDDDDD   DDDDDDDDDDDDD     DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDD   DDDDDDDDDDDDDDDDDDDDDDD    DDDDDDDDDDDDDDD   DDDD    DDDDDDDDDDDDDDDDDDDDDDDDDDDDDD

@@ -184,8 +184,8 @@ func _spawn_map_entities() -> void:
 		koopa.global_position = _cell_bottom(cell)
 	for cell in data.find_all("C"):
 		var coin := COIN_SCENE.instantiate()
+		coin.position = _cell_bottom(cell)
 		entities.add_child(coin)
-		coin.global_position = _cell_bottom(cell)
 	for cell in data.find_all("P"):
 		var pipe := PIPE_SCENE.instantiate()
 		pipe.set("pipe_height_tiles", LevelData.GROUND_ROW - cell.y)

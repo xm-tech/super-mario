@@ -1,5 +1,7 @@
 extends Node2D
-## Renders each walk frame in the real level at 1920x1080 for visual QA.
+## Renders each walk frame in the real level for visual QA.
+## Run with --resolution 1920x1080 to get 1920x1080 output (the project's window
+## override is 1280x720, which is what the viewport texture uses by default).
 
 var level: Node2D
 var player: Node2D
@@ -24,7 +26,7 @@ func _ready() -> void:
 	var sprite: AnimatedSprite2D = player.get_node("Sprite")
 	sprite.play("walk")
 	sprite.pause()
-	for i in 4:
+	for i in sprite.sprite_frames.get_frame_count("walk"):
 		sprite.frame = i
 		await get_tree().create_timer(0.15).timeout
 		await RenderingServer.frame_post_draw

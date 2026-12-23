@@ -8,7 +8,8 @@ var activated := false
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
-	if GameState.checkpoint_active and absf(GameState.checkpoint_x - global_position.x) < 2.0:
+	# every checkpoint at or behind the saved one has already been used
+	if GameState.checkpoint_active and global_position.x <= GameState.checkpoint_x + 2.0:
 		activated = true
 		set_deferred("monitoring", false)
 		flag.modulate = Color(0.55, 1.0, 0.6, 1.0)

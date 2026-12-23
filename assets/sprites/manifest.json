@@ -1,21 +1,24 @@
 {
-  "generated_at": "2026-12-14T15:47:11.609867+00:00",
+  "generated_at": "2026-12-22T23:49:53.829638+00:00",
   "items": [
     {
       "path": "assets/sprites/player_walk.png",
       "size": [
-        384,
+        768,
         112
       ],
-      "source_prompt": "4 frames from FLUX.2 Klein multi-reference (idle sprite + OpenPose skeleton pose_a..d, seed 501); idle head + palette locked in post-process.",
-      "seed": 501,
+      "source_prompt": "FL2VA:\nHow the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the 5.00-second mark of the target video.\n\nintegrated_multimodal_description: [Shot 1] 16-bit pixel art character animation, crisp chunky pixels, thick dark outlines, bright saturated colors, flat even lighting. Static locked-off camera with no zoom, no pan and no camera movement at all; the framing and the plain solid pure magenta background (#FF00FF) stay exactly as in Picture 1 for the whole shot, with no shadow and no ground line. The character from Picture 1, an original young explorer wearing an orange explorer hat with goggles on the brim, a green scarf, a teal jacket, dark slate-blue trousers, brown ankle boots and pale yellow fingerless gloves, keeps the same design, the same head size, the same proportions, the same outline weight and the same colors for the whole shot. Starting from the standing pose of Picture 1, the character starts walking in place on the spot, side view, facing right, full body always inside the frame: the legs alternate in a steady even rhythm, the front foot lands, the back foot pushes off and lifts, the arms swing in opposition to the legs, the body bobs slightly up and down, and the head and hat stay level and keep their size and position. The character never travels left or right and never leaves the center of the frame. The motion is continuous and evenly paced and repeats the same walking cycle several times, and the final pose settles exactly on Picture 2, the same standing pose as the first frame.\n\noverall_soundscape: Light rhythmic footsteps on a flat floor, no voice and no other sounds.\n\nnon_diegetic_music: N/A\n",
+      "model": "MiniMax-H3-Max",
+      "duration": 5,
+      "resolution": "768P",
+      "mode": "first_frame + last_frame (anchor frame)",
+      "provider_task_id": "476897735365149",
+      "node_id": "476897352946166",
       "raw": [
-        "art/raw/mref_a_501.png",
-        "art/raw/mref_b_501.png",
-        "art/raw/mref_c_501.png",
-        "art/raw/mref_d_501.png"
+        "art/raw/hero_anchor/anchor_1.png",
+        "art/raw/hero_video/h3_walk_20261223.mp4"
       ],
-      "builder": "tools/build_walk_from_flux.py"
+      "builder": "tools/build_hero_from_video.py"
     },
     {
       "path": "assets/sprites/player_idle.png",
@@ -23,9 +26,9 @@
         64,
         112
       ],
-      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black mustache, side view, full body, standing idle relaxed pose, facing right, arms at sides, full body visible, feet at the bottom",
-      "seed": 1234,
-      "raw": "art/raw/player_idle_raw.png"
+      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark. A young explorer adventurer: orange explorer hat with goggles pushed up on the brim, green scarf, teal jacket, dark slate-blue trousers, brown ankle boots, pale yellow fingerless gloves, clean-shaven face, side view facing right, full body, standing, arms at sides.",
+      "raw": "art/raw/hero_anchor/anchor_1.png",
+      "builder": "tools/build_hero_from_video.py"
     },
     {
       "path": "assets/sprites/player_jump.png",
@@ -33,9 +36,12 @@
         64,
         112
       ],
-      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black mustache, side view, full body, jumping in the air with one fist raised up, legs tucked under body, facing right, excited expression, full body",
-      "seed": 1234,
-      "raw": "art/raw/player_jump_raw.png"
+      "source_prompt": "Picture 1 is the character reference. Draw the same character in the same style: 16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark. A young explorer adventurer: orange explorer hat with goggles pushed up on the brim, green scarf, teal jacket, dark slate-blue trousers, brown ankle boots, pale yellow fingerless gloves, clean-shaven face, side view facing right, full body. Jump pose: jumping straight up with both knees tucked up close to the body, one fist raised above the head, the other arm bent at the side, legs together. Keep the whole figure narrow and upright.",
+      "reference_images": [
+        "art/raw/hero_anchor/anchor_1.png"
+      ],
+      "raw": "art/raw/hero_anchor/jump_2.png",
+      "builder": "tools/build_hero_from_video.py"
     },
     {
       "path": "assets/sprites/player_hurt.png",
@@ -43,9 +49,12 @@
         64,
         112
       ],
-      "source_prompt": "16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark, cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black mustache, side view, full body, dizzy hurt expression, knocked backward, arms flailing, small stars around head, facing right, full body",
-      "seed": 1234,
-      "raw": "art/raw/player_hurt_raw.png"
+      "source_prompt": "Picture 1 is the character reference. Draw the same character in the same style: 16-bit SNES pixel art game asset, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, centered, on a plain solid pure magenta background (#FF00FF), no text, no watermark. A young explorer adventurer: orange explorer hat with goggles pushed up on the brim, green scarf, teal jacket, dark slate-blue trousers, brown ankle boots, pale yellow fingerless gloves, clean-shaven face, side view facing right, full body. Hurt pose: standing upright on both feet with the legs together, body leaning slightly backward, both arms raised close to the chest, dizzy expression with mouth open. Keep the whole figure narrow and upright.",
+      "reference_images": [
+        "art/raw/hero_anchor/anchor_1.png"
+      ],
+      "raw": "art/raw/hero_anchor/hurt_2.png",
+      "builder": "tools/build_hero_from_video.py"
     },
     {
       "path": "assets/sprites/goomba.png",
@@ -198,9 +207,13 @@
         1920,
         1080
       ],
-      "source_prompt": "16-bit SNES pixel art game key art illustration, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, full-bleed scene background, no text, no watermark, cheerful red-capped plumber hero with blue overalls, white gloves, brown boots and a black mustache, side view, full body, running across bright green rolling hills, blue sky with fluffy white clouds, a golden question mark block floating in the air, dynamic hero pose, cheerful colorful scene",
-      "seed": 1234,
-      "raw": "art/raw/title_bg_raw.png"
+      "source_prompt": "16-bit SNES pixel art game key art illustration, crisp chunky pixels, thick dark outlines, bright saturated colors, side-scrolling platformer, full-bleed scene, no text, no watermark. The explorer from Picture 1, with the same orange explorer hat with goggles on the brim, green scarf, teal jacket, dark slate-blue trousers, brown ankle boots and pale yellow fingerless gloves, runs to the right across bright green rolling hills, side view, full body, dynamic running pose with one arm forward. Blue sky with fluffy white clouds, a golden question mark block floating in the air ahead of the explorer, distant green hills.",
+      "raw": "art/raw/hero_title/hero_title_bg.png",
+      "reference_images": [
+        "art/raw/hero_anchor/anchor_1.png"
+      ],
+      "node_id": "476901070840615",
+      "builder": "resized to 1920x1080 (LANCZOS) from the generated original"
     },
     {
       "path": "assets/sprites/coin_popup.png",

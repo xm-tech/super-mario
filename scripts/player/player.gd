@@ -22,7 +22,7 @@ const HURT_TIME := 0.35
 const INVINCIBLE_TIME := 1.8
 const DEATH_DELAY := 1.6
 const BIG_SCALE := 1.34
-const WALK_FRAMES := 4
+const WALK_FRAMES := 8
 
 var state: State = State.NORMAL
 var is_big := false
@@ -30,6 +30,7 @@ var facing := 1
 
 var _coyote := 0.0
 var _jump_buffer := 0.0
+var _jumped_this_frame := false
 var _hurt_timer := 0.0
 var _invincible_timer := 0.0
 var _death_timer := 0.0
@@ -82,10 +83,16 @@ func _physics_process(delta: float) -> void:
 
 	velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
 
-	if is_on_floor():
+	# is_on_floor() still reports the previous move_and_slide() here, so a frame
+	# that just started a jump would refill the coyote window and allow a second
+	# jump in mid-air. _jumped_this_frame keeps the window closed for that frame.
+	if _jumped_this_frame:
+		_coyote = 0.0
+	elif is_on_floor():
 		_coyote = COYOTE_TIME
 	else:
 		_coyote = maxf(0.0, _coyote - delta)
+	_jumped_this_frame = false
 	_jump_buffer = maxf(0.0, _jump_buffer - delta)
 
 	var was_on_floor := is_on_floor()
@@ -118,6 +125,7 @@ func _handle_jump(delta: float) -> void:
 		velocity.y = JUMP_VELOCITY
 		_jump_buffer = 0.0
 		_coyote = 0.0
+		_jumped_this_frame = true
 		AudioManager.play_sfx("jump", randf_range(0.95, 1.06))
 		jumped.emit()
 	if Input.is_action_just_released("jump") and velocity.y < JUMP_CUT:
@@ -193,6 +201,7 @@ func reset_for_spawn() -> void:
 	_invincible_timer = 0.0
 	_coyote = 0.0
 	_jump_buffer = 0.0
+	_jumped_this_frame = false
 	sprite.modulate = Color(1, 1, 1, 1)
 	sprite.play("idle")
 
@@ -296,7 +305,7 @@ func _build_animations() -> void:
 		var sheet := load(walk_path) as Texture2D
 		if sheet != null:
 			frames.add_animation("walk")
-			frames.set_animation_speed("walk", 8.0)
+			frames.set_animation_speed("walk", 14.0)
 			frames.set_animation_loop("walk", true)
 			var frame_height := sheet.get_height()
 			var frame_width := sheet.get_width() / WALK_FRAMES

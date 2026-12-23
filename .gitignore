@@ -23,6 +23,9 @@ __pycache__/
 .DS_Store
 *.tmp
 
+# Scratch space for asset builds / test logs (reproducible with tools/*.py)
+.tmp/
+
 # Walk-cycle experiments / download logs (reproducible with tools/*.py)
 art/captures/walk_rig/*
 !art/captures/walk_rig/walk_8f_preview.gif

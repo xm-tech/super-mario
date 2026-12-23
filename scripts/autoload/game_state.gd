@@ -72,7 +72,8 @@ func add_life() -> void:
 
 
 func set_checkpoint(x: float) -> void:
-	if checkpoint_active:
+	# a later checkpoint replaces an earlier one; walking back never downgrades it
+	if checkpoint_active and x <= checkpoint_x:
 		return
 	checkpoint_active = true
 	checkpoint_x = x

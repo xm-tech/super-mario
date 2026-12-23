@@ -4,6 +4,7 @@ extends CharacterBody2D
 const GRAVITY := 3400.0
 const MAX_FALL := 1400.0
 const SPEED := 150.0
+const WORLD_MASK := 1
 
 var active := false
 var direction := 1
@@ -37,8 +38,21 @@ func _physics_process(delta: float) -> void:
 	if is_on_wall():
 		direction *= -1
 		$Sprite.flip_h = direction < 0
+	if is_on_floor() and _ledge_ahead():
+		direction *= -1
+		$Sprite.flip_h = direction < 0
 	if global_position.y > 1800.0:
 		queue_free()
+
+
+func _ledge_ahead() -> bool:
+	# the mushroom must not walk itself into a pit: probe the ground under the
+	# leading edge, exactly like the koopa does
+	var from := global_position + Vector2(direction * 24.0, -8.0)
+	var to := from + Vector2(0.0, 64.0)
+	var query := PhysicsRayQueryParameters2D.create(from, to, WORLD_MASK)
+	var result := get_world_2d().direct_space_state.intersect_ray(query)
+	return result.is_empty()
 
 
 func _on_pickup(body: Node2D) -> void:

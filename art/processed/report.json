@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T15:47:11.609867+00:00",
+  "generated_at": "2026-12-22T23:04:55.016071+00:00",
   "items": [
     {
       "id": "player_walk",
@@ -8,16 +8,16 @@
         384,
         112
       ],
-      "builder": "tools/build_walk_from_flux.py",
+      "builder": "tools/build_walk_from_frames.py",
       "magenta_pixels": 0,
-      "alpha_coverage": 0.3651,
+      "alpha_coverage": 0.3082,
       "frame_iou": [
-        0.4969,
-        0.5388,
-        0.4507
+        0.5642,
+        0.5989,
+        0.5293
       ],
       "path": "assets/sprites/player_walk.png",
-      "bytes": 37832
+      "bytes": 25110
     }
   ],
   "failures": []

@@ -7,6 +7,8 @@ const GROUND_ROW := 15
 
 const TILE_CHARS := "XD=B"
 const SOLID_CHARS := "XD=B"
+## Tab stop used when a map arrives with tabs instead of leading spaces.
+const TAB_WIDTH := 4
 const LEVEL_PATHS := {
 	1: "res://resources/levels/level_1.txt",
 	2: "res://resources/levels/level_2.txt",
@@ -23,7 +25,24 @@ func load_level(index: int) -> Error:
 	if file == null:
 		push_error("LevelData: could not open %s" % path)
 		return ERR_FILE_CANT_OPEN
-	var text := file.get_as_text()
+	parse_text(file.get_as_text(), path)
+	return OK
+
+
+## Parses a map. The map is indexed by character, so the leading spaces of a row
+## are data: an editor that turns them into tabs would shift every indented row
+## to the left and silently move every object in the level. Tabs are therefore
+## expanded back to the next multiple of TAB_WIDTH, with a warning, instead of
+## being counted as one column each.
+func parse_text(text: String, source: String = "") -> void:
+	var tabs := text.count("\t")
+	if tabs > 0:
+		push_warning(
+			"LevelData: %s contains %d TAB characters; expanding them with tab stops of %d. "
+			% [source if source != "" else "map", tabs, TAB_WIDTH]
+			+ "Regenerate it with tools/gen_levels.py to get the map back to spaces."
+		)
+		text = _expand_tabs(text)
 	_rows = PackedStringArray()
 	for line in text.split("\n"):
 		_rows.append(line.rstrip("\r"))
@@ -33,7 +52,24 @@ func load_level(index: int) -> Error:
 	width = 0
 	for row in _rows:
 		width = maxi(width, row.length())
-	return OK
+
+
+static func _expand_tabs(text: String) -> String:
+	var out := ""
+	var column := 0
+	for i in text.length():
+		var ch := text[i]
+		if ch == "\t":
+			var fill := TAB_WIDTH - (column % TAB_WIDTH)
+			out += " ".repeat(fill)
+			column += fill
+		elif ch == "\n":
+			out += ch
+			column = 0
+		else:
+			out += ch
+			column += 1
+	return out
 
 
 func char_at(x: int, y: int) -> String:

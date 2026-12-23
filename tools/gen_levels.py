@@ -5,244 +5,319 @@ Legend (see scripts/resources/level_data.gd):
   space empty   X ground(grass top)   D dirt   B brick tile   = stone tile
   ? coin block  M mushroom block      b breakable brick block
   P pipe        G goomba   K koopa    C coin   S player start
-  F goal       H checkpoint           T castle
+  F goal        H checkpoint          T castle
 Ground surface is row 15; rows 16-19 are dirt. Level is 20 rows tall, 64px tiles.
+
+Design rules (all measured with tests/physics_probe.tscn and enforced by
+tools/analyze_level.py):
+  * a single jump rises 230 px = 3.6 tiles, so anything the player has to climb
+    is at most 3 tiles high; 4 tiles is impossible;
+  * a pit of 3 tiles is cleared by a walking jump; a 4 tile pit is cleared by a
+    running jump, or by a walk jump taken off within ~12 px of the edge (measured
+    in tests/level_jump_test.tscn: a ~2 frame window), so it is used as a
+    "needs a run-up" beat; 5+ is out of reach;
+  * a block at row 11 leaves 3 tiles of headroom (both player sizes fit under
+    it) and can be bumped but never stood on; a block at row 12 leaves 2 tiles
+    (the big player has to jump over it) and can be stood on;
+  * pipes are 2 columns wide and at most 3 tiles tall;
+  * a descending staircase may only be entered from the top, so it is always
+    placed behind a platform or a pit that the player reaches from above;
+  * nothing may hang over the spot a jump has to start from: a block above the
+    take-off surface turns the jump into a head bump.
+
+Every level is written as a chain of teaching beats. Each beat function takes
+the grid and the first free column and returns the next free column, so the
+layout can be read and edited without counting columns by hand.
 """
 from pathlib import Path
 
-WIDTH = 208
 ROWS = 20
 GROUND_ROW = 15
 OUT = Path(__file__).resolve().parent.parent / "resources" / "levels"
 
 
-def blank(width: int) -> list[list[str]]:
-    return [[" "] * width for _ in range(ROWS)]
+class Grid:
+    def __init__(self, width: int) -> None:
+        self.width = width
+        self.rows = [[" "] * width for _ in range(ROWS)]
+
+    # --- primitives ---------------------------------------------------------
+    def put(self, x: int, y: int, ch: str) -> None:
+        if not (0 <= x < self.width and 0 <= y < ROWS):
+            raise ValueError(f"({x},{y}) is outside the {self.width}x{ROWS} map")
+        if self.rows[y][x] != " ":
+            raise ValueError(f"({x},{y}) already holds {self.rows[y][x]!r}, cannot place {ch!r}")
+        self.rows[y][x] = ch
+
+    def ground(self, x0: int, x1: int) -> None:
+        for x in range(max(0, x0), min(self.width, x1)):
+            self.rows[GROUND_ROW][x] = "X"
+            for y in range(GROUND_ROW + 1, ROWS):
+                self.rows[y][x] = "D"
+
+    def pit(self, x0: int, x1: int) -> None:
+        for x in range(x0, x1):
+            for y in range(GROUND_ROW, ROWS):
+                self.rows[y][x] = " "
+
+    # --- entities -----------------------------------------------------------
+    def start(self, x: int) -> None:
+        self.put(x, GROUND_ROW - 1, "S")
+
+    def block(self, x: int, row: int, kind: str = "?") -> None:
+        self.put(x, row, kind)
+
+    def block_row(self, x: int, row: int, pattern: str) -> None:
+        for i, ch in enumerate(pattern):
+            if ch != " ":
+                self.block(x + i, row, ch)
+
+    def pipe(self, x: int, height: int) -> None:
+        """2-wide pipe; the sprite covers columns x and x+1."""
+        if height > 3:
+            raise ValueError("a pipe taller than 3 tiles cannot be jumped over")
+        top = GROUND_ROW - height
+        for column in (x, x + 1):
+            for y in range(top, GROUND_ROW):
+                if self.rows[y][column] != " ":
+                    raise ValueError(f"pipe at ({x},{top}) overlaps {self.rows[y][column]!r} at ({column},{y})")
+        self.put(x, top, "P")
+
+    def stairs(self, x: int, heights: list[int]) -> int:
+        for i, h in enumerate(heights):
+            for y in range(GROUND_ROW - h, GROUND_ROW):
+                self.put(x + i, y, "=")
+        return x + len(heights)
+
+    def coin(self, x: int, row: int) -> None:
+        self.put(x, row, "C")
+
+    def coin_row(self, x: int, row: int, count: int) -> None:
+        for i in range(count):
+            self.coin(x + i, row)
+
+    def coin_arc(self, x: int, row: int, count: int) -> None:
+        """A shallow arc that traces a jump: up, flat, down."""
+        for i in range(count):
+            offset = 0
+            if i == 0 or i == count - 1:
+                offset = 1
+            self.coin(x + i, row + offset)
+
+    def enemy(self, x: int, kind: str = "G", row: int = GROUND_ROW - 1) -> None:
+        self.put(x, row, kind)
+
+    def checkpoint(self, x: int) -> None:
+        self.put(x, GROUND_ROW - 1, "H")
+
+    def goal(self, x: int) -> None:
+        self.put(x, GROUND_ROW - 1, "F")
+
+    def castle(self, x: int) -> None:
+        self.put(x, GROUND_ROW - 1, "T")
+
+    # --- output -------------------------------------------------------------
+    def render(self) -> str:
+        return "\n".join("".join(row).rstrip() for row in self.rows) + "\n"
 
 
-def fill_ground(grid: list[list[str]], x0: int, x1: int, width: int) -> None:
-    for x in range(max(0, x0), min(width, x1)):
-        grid[GROUND_ROW][x] = "X"
-        for y in range(GROUND_ROW + 1, ROWS):
-            grid[y][x] = "D"
+# ---------------------------------------------------------------------------
+# 1-1  草原：教学关
+# ---------------------------------------------------------------------------
+def build_level_1() -> Grid:
+    g = Grid(204)
+    g.ground(0, g.width)
 
+    # A. 走与吃：平地上先给三枚贴地金币，再给一个顶得着的问号块
+    g.start(3)
+    g.coin_row(8, 13, 3)
+    g.block(13, 11, "?")
 
-def pit(grid: list[list[str]], x0: int, x1: int) -> None:
-    for x in range(x0, x1):
-        for y in range(GROUND_ROW, ROWS):
-            grid[y][x] = " "
+    # B. 蘑菇与第一只板栗仔：蘑菇块后面留出空地，敌人头顶有金币引导起跳
+    g.block(18, 11, "M")
+    g.coin_row(22, 12, 3)
+    g.enemy(25, "G")
 
+    # C. 第一个坑：2 格宽，走跳就能过，坑上方两枚金币标出落点
+    g.pit(30, 32)
+    g.coin_row(30, 12, 2)
 
-def put(grid: list[list[str]], x: int, y: int, ch: str) -> None:
-    if 0 <= x < len(grid[0]) and 0 <= y < ROWS:
-        grid[y][x] = ch
+    # D. 台阶：1→2→3，每级 1 格，阶梯上方三枚金币
+    g.stairs(36, [1, 2, 3])
+    g.coin_row(36, 10, 3)
 
+    # E. 水管：先 2 格再 3 格，3 格是玩家能越过的上限
+    g.pipe(44, 2)
+    g.coin_row(44, 12, 2)
+    g.pipe(50, 3)
+    g.coin_row(50, 11, 2)
 
-def pipe(grid: list[list[str]], x: int, height: int) -> None:
-    """2-wide pipe; height counts tiles from the ground surface upward."""
-    top = GROUND_ROW - height
-    put(grid, x, top, "P")
-    # Pipe is authored as a single marker: the scene draws a 2xH pipe sprite.
-    # Occupation of the right column is implied by the sprite; keep map clear.
+    # F. 可以站上去的砖平台：row 12（3 格高），平台上有金币；平台下只给小形态走
+    g.block_row(58, 12, "bbbbb")
+    g.coin_row(58, 10, 5)
+    g.block(64, 11, "?")
 
+    # G. 3 格坑 + 金币弧线：走跳刚好够，弧线画出抛物线
+    g.pit(70, 73)
+    g.coin_arc(70, 11, 3)
 
-def stairs(grid: list[list[str]], x: int, heights: list[int]) -> int:
-    for i, h in enumerate(heights):
-        for y in range(GROUND_ROW - h, GROUND_ROW):
-            put(grid, x + i, y, "=")
-    return x + len(heights)
+    # H. 第一个检查点
+    g.checkpoint(78)
 
+    # I. 乌龟与石台：石台 3 格高，蘑菇块悬在台顶正上方 3 格
+    g.enemy(84, "K")
+    g.stairs(88, [1, 2, 3])
+    g.block(90, 8, "M")
+    g.coin_row(88, 10, 3)
+    g.pit(92, 94)
 
-def coin_row(grid: list[list[str]], x: int, y: int, count: int) -> None:
-    for i in range(count):
-        put(grid, x + i, y, "C")
+    # J. 砖块走廊：头顶一排砖块可以顶，下面两只板栗仔
+    g.block_row(98, 11, "b?b?b")
+    g.coin_row(98, 13, 5)
+    g.enemy(101, "G")
+    g.enemy(106, "G")
 
+    # K. 第二个检查点
+    g.checkpoint(112)
 
-def build_level_1() -> list[list[str]]:
-    w = WIDTH
-    g = blank(w)
-    fill_ground(g, 0, w, w)
+    # L. 石台 + 坑：从 3 格高的台顶跳过一个 3 格坑，落点有金币
+    g.stairs(118, [1, 2, 3])
+    g.pit(122, 125)
+    g.coin_arc(122, 9, 3)
+    g.block(128, 11, "?")
 
-    # --- opening ---
-    put(g, 3, GROUND_ROW - 1, "S")
-    put(g, 9, 11, "?")
-    coin_row(g, 9, 8, 3)
-    put(g, 12, 11, "B")
-    put(g, 13, 11, "?")
-    put(g, 14, 11, "B")
-    put(g, 13, 8, "?")
-    put(g, 18, GROUND_ROW - 1, "G")
-    pipe(g, 21, 3)
+    # M. 砖平台上的乌龟：平台上站着一只乌龟，平台前的地面上一排金币
+    g.block_row(134, 12, "bbbb")
+    g.coin_row(134, 10, 4)
+    g.enemy(136, "K", row=11)
+    g.coin_row(130, 13, 4)
 
-    # --- first gap ---
-    pit(g, 25, 27)
-    coin_row(g, 25, 10, 2)
-    put(g, 30, 11, "?")
-    put(g, 32, 11, "B")
-    put(g, 33, 11, "b")
-    put(g, 34, 11, "B")
-    put(g, 35, 10, "C")
-    put(g, 36, 10, "C")
-    put(g, 39, GROUND_ROW - 1, "H")
+    # N. 第二个坑、水管与敌人组合
+    g.pit(144, 147)
+    g.coin_arc(144, 11, 3)
+    g.pipe(152, 3)
+    g.coin_row(152, 11, 2)
+    g.enemy(158, "G")
+    g.enemy(161, "G")
+    g.block(165, 11, "M")
 
-    # --- pipe & enemies ---
-    put(g, 43, GROUND_ROW - 1, "G")
-    put(g, 45, GROUND_ROW - 1, "G")
-    pipe(g, 48, 2)
-    put(g, 52, 11, "M")
-    put(g, 53, 8, "C")
-    # staircase up then a drop
-    stairs(g, 56, [1, 2, 3, 4])
-    stairs(g, 61, [4, 3, 2, 1])
-    pit(g, 66, 68)
-    coin_row(g, 66, 11, 2)
-
-    # --- koopa & brick bridge ---
-    put(g, 71, GROUND_ROW - 1, "K")
-    put(g, 73, 11, "B")
-    put(g, 74, 11, "?")
-    put(g, 75, 11, "B")
-    put(g, 74, 10, "C")
-    pipe(g, 79, 3)
-    put(g, 83, 11, "b")
-    put(g, 84, 11, "b")
-    put(g, 85, 11, "b")
-    coin_row(g, 83, 8, 3)
-    put(g, 89, GROUND_ROW - 1, "G")
-    put(g, 92, GROUND_ROW - 1, "G")
-    put(g, 95, GROUND_ROW - 1, "H")
-
-    # --- overhang & pit with platform ---
-    stairs(g, 99, [1, 2, 3, 4, 5])
-    put(g, 105, 9, "?")
-    put(g, 106, 9, "?")
-    put(g, 108, GROUND_ROW - 1, "K")
-    pit(g, 112, 116)
-    put(g, 113, 11, "=")
-    put(g, 114, 11, "=")
-    coin_row(g, 113, 9, 2)
-    put(g, 119, 11, "b")
-    put(g, 120, 11, "?")
-    put(g, 121, 11, "b")
-    put(g, 125, GROUND_ROW - 1, "G")
-    put(g, 127, GROUND_ROW - 1, "G")
-
-    # --- tall pipe & double staircase ---
-    pipe(g, 131, 4)
-    coin_row(g, 135, 8, 3)
-    stairs(g, 139, [1, 2, 3, 4, 5, 6])
-    pit(g, 147, 149)
-    stairs(g, 152, [6, 5, 4, 3, 2, 1])
-    put(g, 159, GROUND_ROW - 1, "K")
-    put(g, 162, 11, "?")
-    put(g, 163, 10, "?")
-    put(g, 164, 9, "?")
-    put(g, 165, 10, "?")
-    put(g, 166, 11, "?")
-
-    # --- final gauntlet ---
-    put(g, 170, GROUND_ROW - 1, "G")
-    put(g, 172, GROUND_ROW - 1, "G")
-    put(g, 174, GROUND_ROW - 1, "G")
-    pipe(g, 176, 2)
-    stairs(g, 180, [1, 2, 3, 4, 5, 6, 7, 8])
-    put(g, 190, GROUND_ROW - 1, "F")
-    put(g, 193, GROUND_ROW - 1, "T")
+    # O. 终点：上行阶梯 → 旗杆 → 城堡
+    g.stairs(172, [1, 2, 3, 4, 5])
+    g.coin_row(172, 9, 5)
+    g.goal(182)
+    g.castle(188)
     return g
 
 
-def build_level_2() -> list[list[str]]:
-    w = 200
-    g = blank(w)
-    fill_ground(g, 0, w, w)
-    # athletic sunset level: more air platforms, koopas, narrower footing
-    put(g, 3, GROUND_ROW - 1, "S")
-    put(g, 8, 11, "B")
-    put(g, 9, 11, "?")
-    put(g, 10, 11, "B")
-    put(g, 12, GROUND_ROW - 1, "K")
-    pit(g, 16, 19)
-    put(g, 17, 11, "=")
-    put(g, 18, 11, "=")
-    coin_row(g, 17, 9, 2)
-    put(g, 23, 10, "=")
-    put(g, 24, 10, "=")
-    put(g, 25, 10, "=")
-    put(g, 24, 8, "C")
-    put(g, 29, 11, "?")
-    put(g, 31, GROUND_ROW - 1, "G")
-    pipe(g, 34, 3)
-    put(g, 39, GROUND_ROW - 1, "H")
-    pit(g, 43, 47)
-    put(g, 44, 12, "=")
-    put(g, 45, 11, "=")
-    put(g, 46, 12, "=")
-    coin_row(g, 44, 9, 3)
-    put(g, 51, 11, "M")
-    put(g, 54, GROUND_ROW - 1, "K")
-    stairs(g, 57, [1, 2, 3, 4])
-    pit(g, 62, 65)
-    put(g, 63, 10, "=")
-    put(g, 64, 10, "=")
-    stairs(g, 68, [4, 3, 2, 1])
-    put(g, 74, GROUND_ROW - 1, "G")
-    put(g, 76, GROUND_ROW - 1, "G")
-    put(g, 79, 11, "b")
-    put(g, 80, 11, "?")
-    put(g, 81, 11, "b")
-    coin_row(g, 79, 8, 3)
-    pit(g, 85, 89)
-    put(g, 86, 11, "=")
-    put(g, 87, 11, "=")
-    put(g, 88, 11, "=")
-    put(g, 93, GROUND_ROW - 1, "H")
-    pipe(g, 97, 4)
-    put(g, 102, 9, "?")
-    put(g, 103, 9, "?")
-    put(g, 104, 9, "?")
-    put(g, 108, GROUND_ROW - 1, "K")
-    put(g, 110, GROUND_ROW - 1, "G")
-    pit(g, 114, 118)
-    put(g, 115, 11, "b")
-    put(g, 116, 11, "b")
-    put(g, 115, 9, "C")
-    put(g, 116, 9, "C")
-    put(g, 121, 10, "=")
-    put(g, 122, 10, "=")
-    put(g, 123, 10, "=")
-    put(g, 126, 11, "?")
-    put(g, 127, 11, "b")
-    put(g, 128, 11, "?")
-    put(g, 132, GROUND_ROW - 1, "K")
-    stairs(g, 135, [1, 2, 3, 4, 5])
-    pit(g, 142, 145)
-    put(g, 143, 12, "=")
-    put(g, 144, 12, "=")
-    stairs(g, 148, [5, 4, 3, 2, 1])
-    put(g, 156, GROUND_ROW - 1, "G")
-    put(g, 158, GROUND_ROW - 1, "G")
-    put(g, 160, GROUND_ROW - 1, "G")
-    pipe(g, 164, 2)
-    put(g, 168, 11, "M")
-    coin_row(g, 170, 8, 3)
-    stairs(g, 174, [1, 2, 3, 4, 5, 6, 7])
-    put(g, 184, GROUND_ROW - 1, "F")
-    put(g, 187, GROUND_ROW - 1, "T")
+# ---------------------------------------------------------------------------
+# 1-2  黄昏：进阶关
+# ---------------------------------------------------------------------------
+def build_level_2() -> Grid:
+    g = Grid(210)
+    g.ground(0, g.width)
+
+    # A. 热身：问号块 + 一只乌龟
+    g.start(3)
+    g.block_row(8, 11, "b?b")
+    g.coin_row(8, 13, 3)
+    g.enemy(14, "K")
+
+    # B. 助跑坑：长跑道之后是 4 格坑，只有助跑跳能过；金币弧线标出抛物线
+    g.pit(22, 26)
+    g.coin_arc(22, 10, 4)
+    g.block(30, 11, "?")
+
+    # C. 砖桥跨 4 格坑：桥比坑两端各长一格，桥上有乌龟，掉下去就是坑
+    g.pit(36, 40)
+    g.block_row(35, 12, "bbbbbb")
+    g.coin_row(35, 10, 6)
+    g.enemy(38, "K", row=11)
+
+    # D. 阶梯峡谷：上行到 3 格 → 3 格坑 → 从高处落到下行阶梯的顶端
+    g.stairs(46, [1, 2, 3])
+    g.pit(50, 53)
+    g.coin_arc(50, 9, 3)
+    g.stairs(53, [3, 2, 1])
+    g.coin_row(53, 10, 3)
+
+    # E. 第一个检查点
+    g.checkpoint(60)
+
+    # F. 水面平台：连续三块平台跨过 5 格坑，每块平台上有金币
+    g.pit(66, 71)
+    g.block_row(66, 12, "bb")
+    g.coin_row(66, 10, 2)
+    g.block_row(69, 12, "bb")
+    g.coin_row(69, 10, 2)
+    g.block_row(72, 12, "bb")
+    g.coin_row(72, 10, 2)
+
+    # G. 敌人走廊：长平地上两只乌龟加两只板栗仔，头顶一排砖块可以顶；
+    #    从水面平台助跑跳上砖块顶，可以拿到上面的一排金币（可选的高空路线）
+    g.block_row(80, 11, "b?bb?b")
+    g.coin_row(80, 13, 6)
+    g.coin_row(80, 9, 6)
+    g.enemy(82, "K")
+    g.enemy(86, "G")
+    g.enemy(90, "K")
+    g.enemy(94, "G")
+
+    # H. 第二个检查点
+    g.checkpoint(100)
+
+    # I. 高塔：5 格高的塔（每级 1 格），蘑菇块悬在第 4 级上方 —— 不能悬在塔顶正上方：
+    #    那样从塔顶起跳会撞头，跳跃只剩"走出边缘再按跳"一条路（实测需要 run+coyote）
+    g.stairs(106, [1, 2, 3, 4, 5])
+    g.block(109, 6, "M")
+    g.coin_row(106, 7, 5)
+    g.pit(112, 116)
+    g.stairs(116, [3, 2, 1])
+    g.coin_row(116, 10, 3)
+
+    # J. 砖桥 + 水管 + 敌人
+    g.pit(124, 127)
+    g.block_row(123, 12, "bbbbb")
+    g.coin_row(123, 10, 5)
+    g.pipe(132, 3)
+    g.coin_row(132, 11, 2)
+    g.enemy(138, "G")
+    g.enemy(141, "K")
+    g.block(145, 11, "?")
+
+    # K. 第二个助跑坑 + 砖平台上的乌龟
+    g.pit(150, 154)
+    g.coin_arc(150, 10, 4)
+    g.block_row(156, 12, "bbb")
+    g.coin_row(156, 10, 3)
+    g.enemy(157, "K", row=11)
+
+    # L. 终点冲刺：3 格水管 → 3 格坑 → 4 格坑 → 阶梯 → 旗杆
+    g.pipe(164, 3)
+    g.pit(169, 172)
+    g.coin_row(169, 12, 3)
+    g.pit(176, 180)
+    g.coin_arc(176, 10, 4)
+    g.stairs(184, [1, 2, 3, 4, 5])
+    g.coin_row(184, 9, 5)
+    g.goal(194)
+    g.castle(200)
     return g
-
-
-def render(grid: list[list[str]]) -> str:
-    lines = ["".join(row).rstrip() for row in grid]
-    return "\n".join(lines) + "\n"
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name, grid in (("level_1", build_level_1()), ("level_2", build_level_2())):
-        text = render(grid)
-        (OUT / f"{name}.txt").write_text(text)
-        rows = text.splitlines()
-        print(f"{name}: {len(rows)} rows, max width {max(len(r) for r in rows)}")
+        text = grid.render()
+        if "\t" in text:
+            raise SystemExit(f"{name}: refusing to write a map containing tabs")
+        path = OUT / f"{name}.txt"
+        path.write_text(text)
+        # the game indexes columns by character, so any editor that turns the
+        # leading spaces into tabs silently moves every object in the level
+        written = path.read_text()
+        if written != text or "\t" in written:
+            raise SystemExit(f"{name}: the file on disk does not match the generated map")
+        print(f"{name}: {len(text.splitlines())} rows, width {grid.width}, {len(text)} bytes")
 
 
 if __name__ == "__main__":
