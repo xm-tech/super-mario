@@ -14,7 +14,9 @@ var is_hidden_block := false
 
 const MUSHROOM_SCENE := preload("res://scenes/items/mushroom.tscn")
 const COIN_POPUP := preload("res://scenes/effects/coin_popup.tscn")
+const SCORE_POPUP := preload("res://scenes/effects/score_popup.tscn")
 const USED_TEXTURE := preload("res://assets/sprites/block_used.png")
+const ONE_UP_TEXTURE := preload("res://assets/sprites/one_up.png")
 const STAR_TEXTURE := preload("res://assets/sprites/coin.png")
 
 const REVEAL_UP_SPEED := 60.0
@@ -133,14 +135,17 @@ func _spawn_mushroom() -> void:
 
 
 func _spawn_one_up() -> void:
-	# Reuse the mushroom body/emerge/walk behaviour, tinted green, but swap the
-	# pickup for a life grant instead of grow().
+	# Reuse the mushroom body/emerge/walk behaviour, but give it its own green
+	# "1UP" sprite and swap the pickup for a life grant instead of grow(). The
+	# dedicated sprite keeps it from being mistaken for a growth mushroom.
 	var shroom := MUSHROOM_SCENE.instantiate()
 	var pickup := shroom.get_node_or_null("Pickup") as Area2D
 	if pickup != null:
 		pickup.monitoring = false
 		pickup.monitorable = false
-	shroom.modulate = Color(0.5, 1.0, 0.55, 1.0)
+	var shroom_sprite := shroom.get_node_or_null("Sprite") as Sprite2D
+	if shroom_sprite != null:
+		shroom_sprite.texture = ONE_UP_TEXTURE
 	var area := Area2D.new()
 	area.name = "OneUpPickup"
 	area.collision_layer = 0
@@ -166,6 +171,10 @@ func _on_one_up_touched(body: Node2D, shroom: Node) -> void:
 	if not is_instance_valid(shroom):
 		return
 	GameState.add_life()
+	AudioManager.play_sfx("1up")
+	var popup := SCORE_POPUP.instantiate()
+	get_parent().add_child(popup)
+	popup.setup("1UP", shroom.global_position + Vector2(0, -84), Color(0.55, 1.0, 0.62))
 	shroom.queue_free()
 
 
