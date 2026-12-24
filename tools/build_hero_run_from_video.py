@@ -69,7 +69,7 @@ from verify_walk import head_crop, load_rgba, masks as walk_masks  # noqa: E402
 
 RUN_W, RUN_H = 128, 112          # run frame canvas (same height as the walk frame)
 RUN_SPEED = 520.0                # scripts/player/player.gd RUN_SPEED
-RUN_ANIM_FPS = 16.0              # scripts/player/player.gd RUN_ANIM_FPS
+RUN_ANIM_FPS = 12.0              # scripts/player/player.gd RUN_ANIM_FPS
 MAX_HALF_DUP = 0.74              # reject a period whose two halves are the same poses
 HEAD_BAND_PX = 8                 # head-top travel budget after vertical stabilization
 HEAD_IOU_FLOOR = 0.90            # head template IoU below which the picker pays a penalty

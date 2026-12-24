@@ -405,8 +405,8 @@
       "45": -0.2137
     },
     "run_speed_px_s": 520.0,
-    "recommended_fps": 16,
-    "recommended_slide": 0.5685,
-    "recommended_cycle_seconds": 0.5
+    "recommended_fps": 12,
+    "recommended_slide": 0.6763,
+    "recommended_cycle_seconds": 0.6667
   }
 }

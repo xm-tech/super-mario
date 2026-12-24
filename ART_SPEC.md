@@ -258,20 +258,22 @@ deterministic post-process** pipeline as the walk.
    | cycle | 0.667s | 0.571s | 0.500s | 0.444s | 0.400s | 0.333s | 0.267s | 0.222s |
    | slide | 67.6% | 62.2% | 56.9% | 51.5% | 46.1% | 35.3% | 19.1% | 2.9% |
 
-   Ground-matched fps = 520 × 8 / 112.2 ≈ **37.1**. **Recommended: play `run` at 16fps**
-   (0.500s/cycle, two cycles per second, 3.75 render frames per sprite frame at 60Hz) with
-   `speed_scale = clamp(|v| / RUN_SPEED, 0.6, 1.2)` — `speed_scale` is proportional to
+   Ground-matched fps = 520 × 8 / 112.2 ≈ **37.1**. **Recommended: play `run` at 12fps**
+   (0.667s/cycle, 1.5 cycles per second, exactly 5 render frames per sprite frame at 60Hz)
+   with `speed_scale = clamp(|v| / RUN_SPEED, 0.6, 1.2)` — `speed_scale` is proportional to
    speed, so the ratio drawn-stride/speed is constant at every speed. **Readability first,
    slide accepted**: the source clip is a 16-frame cycle at 24fps (0.667s; evenly sampled to
-   8 frames that is 12fps), so 16fps sits next to the clip's own cadence, while the old
-   30fps (0.267s/cycle, 8 frames in a quarter second) read as flicker — a wide-stride
-   bounding run flips poses faster than the eye parses at that rate, which is the flicker
-   this rebuild fixes. At 16fps the 56.9% residual slide is about the walk's ~55% and is
-   deliberately traded for readable poses; 18–20fps lands at 51–46%. Removing the residual
-   slide would need a re-recorded clip with a longer drawn ground travel (or resampling with
-   a bigger stride) at ~37fps, not a `speed_scale` tweak.
+   8 frames that is 12fps), so 12fps replays the clip at its own cadence. The first rebuild
+   played it at 30fps (0.267s/cycle, 8 frames in a quarter second), which read as flicker —
+   a wide-stride bounding run flips poses faster than the eye parses at that rate; 16fps
+   (0.500s/cycle, two cycles per second) was then reported as still too quick, so the sheet
+   now plays at the clip's native rate. At 12fps the 67.6% residual slide is higher than the
+   walk's ~55% and is deliberately traded for a readable, unhurried run; 14–16fps lands at
+   62–57% if a slightly quicker cadence is wanted later. Removing the residual slide would
+   need a re-recorded clip with a longer drawn ground travel (or resampling with a bigger
+   stride) at ~37fps, not a `speed_scale` tweak.
 4. **Wiring** — `scripts/player/player.gd` builds a looping `run` animation from the sheet
-   (`RUN_FRAMES = 8`, `RUN_ANIM_FPS = 16.0`, 128×112 `AtlasTexture` slices; `walk` is
+   (`RUN_FRAMES = 8`, `RUN_ANIM_FPS = 12.0`, 128×112 `AtlasTexture` slices; `walk` is
    unchanged at 8 frames, 14fps, 96×112). On the floor the run plays above
    `RUN_ANIM_ENTER = 380` px/s and holds down to `RUN_ANIM_EXIT = 350` px/s (hysteresis; the
    exit must stay above `WALK_SPEED = 330` so releasing run drops back to `walk`), with
@@ -300,7 +302,7 @@ included the pumping sleeves and hid the 14px body sway), alpha area CV 0.087, a
 IoU 0.41–0.53 in [0.30, 0.97], step deviation ≤0.069, half-cycle IoU ≤0.727 (≤0.75, not a
 4-pose loop twice), drawn stride 112.2px with 6 retreat frames.
 
-Preview: `art/captures/hero/run_8f.gif` (16fps), `art/captures/hero/run_8f_preview_8x.png`;
+Preview: `art/captures/hero/run_8f.gif` (12fps), `art/captures/hero/run_8f_preview_8x.png`;
 metrics: `art/processed/hero/hero_run_metrics.json` (builder, includes `head_per_frame`,
 `head_dx_range`, `head_dy_range`, `head_iou_min`, `vertical_stabilization`) and
 `art/captures/run_metrics.json` (verifier).
@@ -314,8 +316,9 @@ vertically across the cycle (exactly the hard limit, kept native so no frame is 
 the face-width scale varies 0.160–0.174 across the eight frames (faces are a little narrower
 when the head leans), so the head is matched as a silhouette (IoU ≥0.85) rather than locked
 to a ±1px width like the walk; the scarf streams up to chin height, so the walk's "rows
-above the first green row" head crop is not usable on this sheet; at 16fps the run slides
-56.9% at 520px/s (item 3) and on a 60Hz tick sprite frames last 3–4 render frames unevenly.
+above the first green row" head crop is not usable on this sheet; at 12fps the run slides
+67.6% at 520px/s (item 3) — 12fps divides a 60Hz tick evenly (5 render frames per sprite
+frame), while the 16fps it replaced did not (3.75).
 
 ## Enemy walk rebuild (2026-12)
 

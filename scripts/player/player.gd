@@ -27,11 +27,12 @@ const WALK_FRAMES := 8
 const RUN_FRAMES := 8
 const WALK_ANIM_FPS := 14.0
 ## The run sheet is 8 frames of a 16-source-frame @24fps cycle (0.667 s/cycle),
-## so the faithful rate is 12fps; 16fps = 0.5 s/cycle (2 cycles/s) keeps the
-## run a touch quicker than the walk without smearing the poses. Readability
-## beats foot slide here: matching the 520px/s ground travel would need ~37fps,
-## which read as flicker at the old 30fps. See ART_SPEC.md "Hero run".
-const RUN_ANIM_FPS := 16.0
+## so 12fps replays the clip at its own pace (1.5 cycles/s). 16fps (2 cycles/s)
+## was reported as too quick; the original 30fps read as flicker. Readability
+## beats foot slide here: matching the 520px/s ground travel would need ~37fps.
+## 12fps also divides a 60Hz tick evenly (5 render frames per sprite frame).
+## See ART_SPEC.md "Hero run".
+const RUN_ANIM_FPS := 12.0
 ## Enter the run cycle above RUN_ANIM_ENTER, keep it above RUN_ANIM_EXIT
 ## (hysteresis so a speed hovering near the threshold does not flicker).
 ## RUN_ANIM_EXIT must sit above WALK_SPEED so releasing run drops back to walk.

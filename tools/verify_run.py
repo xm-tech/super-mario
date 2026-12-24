@@ -22,9 +22,10 @@ contract (tools/verify_walk.py) adapted to a run:
 * **Stride / foot slide** -- tracks the grounded boot across the 8 frames,
   reports the drawn ground travel per cycle and prints the slide table for
   candidate playback rates at RUN_SPEED (520 px/s from scripts/player/player.gd)
-  together with the ground-matched fps.  16fps is the recommended rate: close
-  to the source clip's own 12fps (16 source frames @24fps = 0.667s per cycle)
-  and readability beats the larger foot slide (see ART_SPEC "Hero run").
+  together with the ground-matched fps.  12fps is the recommended rate: it
+  replays the source clip's own cadence (16 source frames @24fps = 0.667s per
+  cycle, evenly sampled to 8 frames) and readability beats the larger foot
+  slide (see ART_SPEC "Hero run").
 
 Run frames differ from walk frames in ways the run checks allow for:
 a wider canvas (128 vs 96), a larger vertical bob (the run has a real bounce),
@@ -83,7 +84,7 @@ MIN_STRIDE_PX = 70          # drawn ground travel per cycle (px)
 MIN_RETREAT_FRAMES = 3      # frames where the grounded boot moves backward >= 5px
 RETREAT_EPS = 5.0
 FPS_CANDIDATES = (12, 14, 16, 18, 20, 24, 30, 36, 45)
-RECOMMENDED_FPS = 16        # see ART_SPEC "Hero run": readability first, 0.5s/cycle
+RECOMMENDED_FPS = 12        # see ART_SPEC "Hero run": readability first, 0.667s/cycle
 
 
 def load_sheet(path):

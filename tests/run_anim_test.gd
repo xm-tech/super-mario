@@ -9,7 +9,7 @@ extends Node
 ##     sideways and <= 8px up/down, IoU >= 0.85 (feedback: the old sheet swung the head
 ##     14px sideways / 12px vertically and played at 30fps, which read as flicker).
 ## Player scene wiring (scripts/player/player.gd):
-##   * a looping 16 fps "run" animation of eight 128x112 AtlasTexture slices next to
+##   * a looping 12 fps "run" animation of eight 128x112 AtlasTexture slices next to
 ##     the unchanged 8-frame 14 fps 96x112 "walk" one; idle/jump/hurt still exist;
 ##   * holding run reaches RUN_SPEED and shows "run"; releasing run drops back to
 ##     "walk" at WALK_SPEED (RUN_ANIM_EXIT must sit above WALK_SPEED); the hysteresis
@@ -355,7 +355,7 @@ func _test_scene_contract() -> void:
 	if sf.has_animation("run"):
 		_check("run_frame_count_is_8", sf.get_frame_count("run") == FRAMES,
 				"%d" % sf.get_frame_count("run"))
-		_check("run_fps_is_16", is_equal_approx(sf.get_animation_speed("run"), 16.0)
+		_check("run_fps_is_12", is_equal_approx(sf.get_animation_speed("run"), 12.0)
 				and is_equal_approx(sf.get_animation_speed("run"), Player.RUN_ANIM_FPS),
 				"%.2f" % sf.get_animation_speed("run"))
 		_check("run_loops", sf.get_animation_loop("run"))
