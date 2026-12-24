@@ -231,34 +231,39 @@ deterministic post-process** pipeline as the walk.
      **plus a head-stability score**. On this clip the raw picker prefers a 32-frame double
      period whose 8 samples are only 4 poses repeated twice; the guard rejects it and the
      candidates are ranked with
-     `extra_penalty = 0.10·dx + 0.03·max(0, dy − 8) + 2.0·max(0, 0.90 − min_iou)`,
+     `extra_penalty = 0.10·dx + 0.03·max(0, dy − 4) + 2.0·max(0, 0.90 − min_iou)`,
      where dx/dy/IoU come from matching the 28×21 idle head template on every picked frame
      (the same routine as `tools/verify_run.py`). It picks the real 16-source-frame stride
      window (frames 87–101 sampled every 2 frames: `[87, 89, 91, 93, 95, 97, 99, 101]`,
      loop IoU 0.915, half-cycle IoU 0.699, step IoU std 0.038), which also has the flattest
-     head among the candidates (dx 1.0px, dy 8px, IoU ≥0.921).
-   - **vertical safety net** — only if a picked cycle still has a head-top range above 8px:
-     the outer frames are resampled vertically (nearest row, clamped into a centred 8px band,
-     bottom row fixed) and re-outlined. On the shipped picks the natural range is already
-     8px (band rows 2–10), so nothing was moved (`vertical_stabilization.moved: []`); it is
-     a guard for future re-picks / re-records rather than a change to this sheet.
+     head among the closed candidates (dx 1.0px, natural dy 8px, IoU ≥0.921): scanning all
+     1758 candidate windows, the ten whose start pose matches their end pose (loop IoU
+     ≥0.85) all bounce 8–12px, so no calmer closed cycle exists in this clip.
+   - **vertical compression into a 4px band** — the picked cycle's natural head-top range is
+     8px (rows 2–10) and its largest single-frame jump is 8px (12fps = 83ms), which read as
+     an abrupt vertical jolt (feedback: "上下震动幅度有点大，会有些突兀和小小脱节"; the walk
+     bobs 5px with a 4px worst step). Each frame is resampled vertically (nearest row, bottom
+     row fixed, outline repainted) until the head top sits inside rows 4–8: 5 of the 8 frames
+     move (87: 10→8, 93: 2→4, 95: 10→8, 99: 9→8, 101: 3→4, each a ≤2% height change) and the
+     bob and the worst single-frame jump are both halved (head y `[8, 5, 5, 4, 8, 6, 8, 4]`).
+     Frame width, face width, palette and the feet-on-bottom-row rule are untouched.
    Output is **8 frames × 128×112 = 1024×112**, byte-identical on rebuild
-   (sha256 `fa344a33bf9dafda7efdd573c924f2d82fc1e2acc3de36c011e09afd1e6c4456`).
+   (sha256 `763d48273462fc3aa0efb832a8e00767dc193423355d11dc1312f51fd4cac391`).
 3. **Playback rate / foot slide** — grounded-boot tracking on the shipped sheet
    (`tools/verify_run.py`): the boot on the ground line sits at x
-   `[93.3, 81.1, 59.6, 36.7, 93.3, 87.2, 64.1, 37.7]`, i.e. it retreats
-   12.2 / 21.5 / 22.9 / 6.1 / 23.1 / 26.4px on six stance frames and re-lands in front twice
-   (−56.6 / −55.6px). Drawn ground travel = **112.2px per cycle** (14.03px/frame), about
-   1.25× the walk's ~90px; boot-to-boot span max 94px vs 63px walk.
+   `[93.3, 81.1, 59.6, 36.7, 94.3, 87.2, 64.1, 37.7]`, i.e. it retreats
+   12.2 / 21.5 / 22.9 / 7.1 / 23.1 / 26.4px on six stance frames and re-lands in front twice
+   (−57.6 / −55.6px). Drawn ground travel = **113.2px per cycle** (14.15px/frame), about
+   1.26× the walk's ~90px; boot-to-boot span max 94px vs 63px walk.
    At `RUN_SPEED` = 520px/s (scripts/player/player.gd) a frame advances the character
-   `520/F` px, so the slide fraction at fps F is `1 − 112.2·F/(520·8)`:
+   `520/F` px, so the slide fraction at fps F is `1 − 113.2·F/(520·8)`:
 
    | fps | 12 | 14 | 16 | 18 | 20 | 24 | 30 | 36 |
    |---|---|---|---|---|---|---|---|---|
    | cycle | 0.667s | 0.571s | 0.500s | 0.444s | 0.400s | 0.333s | 0.267s | 0.222s |
-   | slide | 67.6% | 62.2% | 56.9% | 51.5% | 46.1% | 35.3% | 19.1% | 2.9% |
+   | slide | 67.4% | 61.9% | 56.5% | 51.0% | 45.6% | 34.7% | 18.4% | 2.0% |
 
-   Ground-matched fps = 520 × 8 / 112.2 ≈ **37.1**. **Recommended: play `run` at 12fps**
+   Ground-matched fps = 520 × 8 / 113.2 ≈ **36.7**. **Recommended: play `run` at 12fps**
    (0.667s/cycle, 1.5 cycles per second, exactly 5 render frames per sprite frame at 60Hz)
    with `speed_scale = clamp(|v| / RUN_SPEED, 0.6, 1.2)` — `speed_scale` is proportional to
    speed, so the ratio drawn-stride/speed is constant at every speed. **Readability first,
@@ -267,9 +272,9 @@ deterministic post-process** pipeline as the walk.
    played it at 30fps (0.267s/cycle, 8 frames in a quarter second), which read as flicker —
    a wide-stride bounding run flips poses faster than the eye parses at that rate; 16fps
    (0.500s/cycle, two cycles per second) was then reported as still too quick, so the sheet
-   now plays at the clip's native rate. At 12fps the 67.6% residual slide is higher than the
+   now plays at the clip's native rate. At 12fps the 67.4% residual slide is higher than the
    walk's ~55% and is deliberately traded for a readable, unhurried run; 14–16fps lands at
-   62–57% if a slightly quicker cadence is wanted later. Removing the residual slide would
+   62–56% if a slightly quicker cadence is wanted later. Removing the residual slide would
    need a re-recorded clip with a longer drawn ground travel (or resampling with a bigger
    stride) at ~37fps, not a `speed_scale` tweak.
 4. **Wiring** — `scripts/player/player.gd` builds a looping `run` animation from the sheet
@@ -281,7 +286,7 @@ deterministic post-process** pipeline as the walk.
    rules. `speed_scale` is reset to 1.0 for jump, hurt, idle, `reset_for_spawn()` and
    `freeze_for_win()`. Run frames are already centred on their alpha-mass centroid, so
    centring stays `centered = true` with no `sprite.offset`: the 96 → 128 canvas grows
-   symmetrically around the torso, so the torso stays within ~1.8px (small) / ~2.4px (big,
+   symmetrically around the torso, so the torso stays within ~0.7px (small) / ~0.9px (big,
    1.34×) of the same spot relative to `player.x` across walk ↔ run, and the boot row stays
    on the floor (0.07px). `tests/run_anim_test.tscn` (gate step 16, 111 checks) pins the
    sheet, the slices/fps/loop, the thresholds + hysteresis, the `speed_scale` rules, the
@@ -290,17 +295,17 @@ deterministic post-process** pipeline as the walk.
    `verify_run.py`, re-implemented in GDScript).
 
 Verification: `python tools/verify_run.py` — sheet 1024×112, 8 frames of 128×112, feet on
-row 111 in every frame, bob range 8px (≤14), all parts present (scarf/jacket/trousers/
+row 111 in every frame, bob range 4px (≤14), all parts present (scarf/jacket/trousers/
 boots/gloves), 0 magenta, every opaque pixel on the idle/jump/hurt palette, legs open/close
-(leg span 36–97px), boot span max 94px (≥60; walk 63px), both boots travel (31 / 31px),
-rear-most glove edge travels 24px (walk 16px) and glove centroid swings 22px, idle-head
-silhouette template match **dx 1.0px and dy 8px** (hard checks ≤ 8px each, same numbers as
-`tests/run_anim_test.gd`) with IoU 0.921–0.950 (≥0.85), head-vs-torso offset range 1.7px
-(≤14; the run leans forward a steady ~11px), jacket centre range 1.7px (≤6; the verifier
+(leg span 36–97px), boot span max 94px (≥60; walk 63px), both boots travel (30 / 31px),
+rear-most glove edge travels 24px (walk 16px) and glove centroid swings 21px, idle-head
+silhouette template match **dx 1.0px and dy 4px** (hard checks ≤ 8px each, same numbers as
+`tests/run_anim_test.gd`) with IoU 0.921–0.950 (≥0.85), head-vs-torso offset range 1.6px
+(≤14; the run leans forward a steady ~11px), jacket centre range 2.0px (≤6; the verifier
 now uses the builder's full teal mask sat ≥0.45 — the old bright-teal mask sat ≥0.75
-included the pumping sleeves and hid the 14px body sway), alpha area CV 0.087, adjacent
-IoU 0.41–0.53 in [0.30, 0.97], step deviation ≤0.069, half-cycle IoU ≤0.727 (≤0.75, not a
-4-pose loop twice), drawn stride 112.2px with 6 retreat frames.
+included the pumping sleeves and hid the 14px body sway), alpha area CV 0.095, adjacent
+IoU 0.44–0.54 in [0.30, 0.97], step deviation ≤0.060, half-cycle IoU ≤0.731 (≤0.75, not a
+4-pose loop twice), drawn stride 113.2px with 6 retreat frames.
 
 Preview: `art/captures/hero/run_8f.gif` (12fps), `art/captures/hero/run_8f_preview_8x.png`;
 metrics: `art/processed/hero/hero_run_metrics.json` (builder, includes `head_per_frame`,
@@ -310,14 +315,18 @@ metrics: `art/processed/hero/hero_run_metrics.json` (builder, includes `head_per
 Known limitations: the source clip draws a bounding run — the same leg stays in front and
 the other kicks back across the whole cycle — instead of a strict left–right alternation;
 the legs cross during the two gathered phases, the grounded boot holds on the two peak
-stride frames, and the head leans a steady ~11px ahead of the torso (10.6–12.3px, range
-1.7px; the walk's 4px limit is raised to 14px for the run); the head still bobs 8px
-vertically across the cycle (exactly the hard limit, kept native so no frame is resampled);
+stride frames, and the head leans a steady ~11px ahead of the torso (10.7–12.3px, range
+1.6px; the walk's 4px limit is raised to 14px for the run); the head bobs 4px vertically
+across the cycle after the vertical compression (the clip's natural 8px / 8px worst step
+read as an abrupt jolt), so 5 of the 8 frames are resampled by ≤2% in height — a real
+flight phase, where the airborne frames would keep their feet off the ground line instead
+of being pulled down onto it, needs a different normalisation and would break the
+feet-on-bottom-row invariant and the grounded-boot stride measurement;
 the face-width scale varies 0.160–0.174 across the eight frames (faces are a little narrower
 when the head leans), so the head is matched as a silhouette (IoU ≥0.85) rather than locked
 to a ±1px width like the walk; the scarf streams up to chin height, so the walk's "rows
 above the first green row" head crop is not usable on this sheet; at 12fps the run slides
-67.6% at 520px/s (item 3) — 12fps divides a 60Hz tick evenly (5 render frames per sprite
+67.4% at 520px/s (item 3) — 12fps divides a 60Hz tick evenly (5 render frames per sprite
 frame), while the 16fps it replaced did not (3.75).
 
 ## Enemy walk rebuild (2026-12)

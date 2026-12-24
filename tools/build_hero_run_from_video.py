@@ -28,11 +28,15 @@ Differences from the walk sheet (deliberate, see ART_SPEC.md "Hero run"):
   pins the body on the canvas centre; the head then moves ~1px sideways across
   the cycle (the source clip's own in-place head travel is ~7px).
 * the cycle picker is asked to keep the head steady: pick_cycle's optional
-  extra_penalty adds the per-frame idle-head template travel (x, y above an
-  8px band, low IoU) to the score, so windows that keep the head calm win.
-* vertical safety net: if the picked frames still move the head top more than
-  HEAD_BAND_PX, the outer frames are rescaled vertically (bottom row fixed,
-  1-2% at most, outline repainted) so the head top stays inside an 8px band.
+  extra_penalty adds the per-frame idle-head template travel (x, y above a
+  HEAD_BAND_PX band, low IoU) to the score, so windows that keep the head calm win.
+* vertical safety net: the clip's own run cycle bounces the head top 8px and
+  the largest single-frame jump is 8px (12fps = 83ms), which read as an
+  abrupt vertical jolt; no other closed window in the clip is calmer (the ten
+  windows whose start pose matches their end pose all bounce 8-12px). So the
+  picked frames are rescaled vertically (bottom row fixed, 2% at most, outline
+  repainted) until the head top stays inside a HEAD_BAND_PX = 4px band: the
+  bob and the worst single-frame jump are both halved.
 
 Usage (ComfyUI venv python, it has numpy / PIL / scipy / cv2):
     tools/build_hero_run_from_video.py
@@ -71,7 +75,7 @@ RUN_W, RUN_H = 128, 112          # run frame canvas (same height as the walk fra
 RUN_SPEED = 520.0                # scripts/player/player.gd RUN_SPEED
 RUN_ANIM_FPS = 12.0              # scripts/player/player.gd RUN_ANIM_FPS
 MAX_HALF_DUP = 0.74              # reject a period whose two halves are the same poses
-HEAD_BAND_PX = 8                 # head-top travel budget after vertical stabilization
+HEAD_BAND_PX = 4                 # head-top travel budget after vertical stabilization
 HEAD_IOU_FLOOR = 0.90            # head template IoU below which the picker pays a penalty
 HEAD_PENALTY_DX = 0.10           # score cost per px of head sideways travel
 HEAD_PENALTY_DY = 0.03           # score cost per px of head-top travel beyond HEAD_BAND_PX
@@ -207,8 +211,8 @@ def main():
         extra_penalty=lambda p: head_stability_penalty(head_by_orig, p),
     )
 
-    # 3. vertical safety net: keep the head top inside an 8px band (usually a
-    #    no-op when the picker found a calm window).
+    # 3. vertical safety net: keep the head top inside a HEAD_BAND_PX band (the
+    #    clip's own cycle bounces 8px, which read as an abrupt jolt).
     tops = [head_by_orig[i]["top"] for i in picks]
     if max(tops) - min(tops) > HEAD_BAND_PX:
         band_lo = int(round((min(tops) + max(tops)) / 2.0 - HEAD_BAND_PX / 2.0))
