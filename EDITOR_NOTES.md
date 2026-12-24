@@ -25,35 +25,62 @@ Indentation on Save** is on by default, and it applies to *any* file saved from
 the script editor, not only scripts. It replaces each run of `indent_size`
 (4) leading spaces with one tab.
 
-That is what silently shifted the level maps three times in one day, and it is
-what turns the indentation of a markdown code block or a table's column padding
-into tabs. Keeping a `.md` or `.txt` file open in the Godot script editor is
-enough: the file can be saved without you editing it (for example when the
-project runs). It happened again during the level-baking refactor: `README.md`
-and `ART_SPEC.md` were rewritten this way and had to be restored with
-`git checkout`. It happened **again during the two-way sync + new elements
-round**: leading spaces were turned into tabs in `README.md` (12 places) and
-`ART_SPEC.md` (9 places), and `resources/ui_theme.tres` was re-saved; all were
-restored. Any `.md` or `.txt` left open in the Godot script editor can be
-rewritten.
+The full chain that keeps damaging this repo's docs:
+
+1. `.md` / `.txt` files stay open in the Godot script editor. Which ones is
+   recorded in `.godot/editor/editor_layout.cfg` (`open_scripts=...`); at the
+   time of writing that list held `ART_SPEC.md`, `README.md`,
+   `assets/audio/README.md` and `resources/levels/level_{1,2,3}.txt`.
+2. **Save before running** (`run/auto_save/save_before_running`, also on by
+   default) saves every open file when the project is run — so pressing F5
+   rewrites those files although nobody edited them.
+3. Convert Indentation on Save then turns every run of 4 leading spaces into a
+   tab.
+
+That is what silently shifted the level maps three times in one day, and what
+turns the indentation of a markdown code block or a table's column padding into
+tabs. It happened again during the level-baking refactor, again during the
+two-way sync + new elements round, and again on 2026-12-24: minutes after a
+commit, `ART_SPEC.md` (23 lines) and `README.md` (12 lines) were rewritten, and
+the damaged versions had already been staged in the index.
 
 Known upstream issue: <https://github.com/godotengine/godot/issues/86092>
 ("it will replace them in markdown files, where this is not wanted and can even
 lead to syntax errors").
 
-Turn the setting off for this project. The level maps are immune either way,
-because they no longer contain any whitespace to convert.
+**Fix the cause (once, per machine).** These are *user-level* editor settings
+(`~/Library/Application Support/Godot/editor_settings-4.8.tres` on macOS) — they
+are not part of the project and stock Godot has no per-project override, so the
+repo cannot lock them:
 
-## Checking for damage
+- turn **Convert Indentation on Save** off;
+- close the `.md` / `.txt` tabs listed in `editor_layout.cfg` (a closed file is
+  never saved, so it cannot be damaged);
+- optionally turn **Save before running** off.
+
+The level maps are immune either way, because they no longer contain any
+whitespace to convert.
+
+## Guard: the damage can no longer be committed
+
+`tools/check_docs_indent.py` fails when any tracked `.md` / `.txt` file contains
+a tab character and lists `file:line`. It runs in two places:
+
+- `tools/check_levels.sh` step 17 (the level gate);
+- `.githooks/pre-commit`, which needs `git config core.hooksPath .githooks`
+  once per clone.
+
+Repair already damaged files with `python3 tools/check_docs_indent.py --fix`
+(leading tabs are reversible: one tab was four spaces). A tab that is *not* at
+the start of a line is real content: it is reported, never rewritten.
+
+## Checking for damage by hand
 
 ```bash
-git diff --stat -- '*.md' '*.txt'      # anything rewritten since the last commit
-python3 - <<'PY'                       # tab characters in the docs (macOS grep has no -P)
-for path in ["README.md", "EDITOR_NOTES.md", "LEVEL_DESIGN_ANALYSIS.md", "ART_SPEC.md"]:
-    for n, line in enumerate(open(path, encoding="utf-8"), 1):
-        if "\t" in line:
-            print(f"{path}:{n}: tab character")
-PY
+git status --porcelain -- '*.md' '*.txt'   # anything rewritten since the last commit
+python3 tools/check_docs_indent.py         # or: --fix
 ```
 
-Leading tabs are reversible: one tab was four spaces.
+`git checkout -- <file>` only restores the working tree; when the damaged
+version has been staged as well, use
+`git restore --source=HEAD --staged --worktree -- <file>`.

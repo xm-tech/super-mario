@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Block commits that contain tab characters in tracked .md / .txt files.
+#
+# Godot's script editor rewrites indentation in every file it saves (Editor
+# Settings -> Text Editor -> Behavior -> Files -> "Convert Indentation on Save"
+# turns each run of 4 leading spaces into one tab) and "Save before running"
+# saves every open file when the project runs - so a markdown or text file left
+# open in that editor is rewritten without anybody editing it.
+#
+# Enable this hook for this clone with:
+#     git config core.hooksPath .githooks
+# Repair already damaged files with:
+#     python3 tools/check_docs_indent.py --fix
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+python3 tools/check_docs_indent.py

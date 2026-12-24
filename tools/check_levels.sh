@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # One-shot level gate: verify every ASCII map matches its baked scene in memory
-# (read-only: never writes a file), run the static analyser, then run the
-# physics / gameplay tests headless. Levels are discovered by the tools
-# themselves; nothing here hardcodes level numbers.
+# (read-only: never writes a file), run the static analyser, run the
+# physics / gameplay tests headless, and finally check that no tracked .md /
+# .txt file was damaged by Godot's "convert indentation on save". Levels are
+# discovered by the tools themselves; nothing here hardcodes level numbers.
 # Usage: tools/check_levels.sh
 # Override the Godot binary with GODOT_BIN=/path/to/godot.
 set -euo pipefail
@@ -46,5 +47,6 @@ else
 fi
 run_step 15 "powerup_test" "$GODOT_BIN" --headless --fixed-fps 60 --path . tests/powerup_test.tscn
 run_step 16 "run_anim_test" "$GODOT_BIN" --headless --fixed-fps 60 --path . tests/run_anim_test.tscn
+run_step 17 "docs indentation (no tabs in .md/.txt)" python3 tools/check_docs_indent.py
 
 echo "LEVEL GATE OK"

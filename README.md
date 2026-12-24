@@ -86,7 +86,7 @@ godot --headless --path . --export-release "macOS" build/SuperMarioPixelAdventur
 日常流程：改 ASCII 地图 → 跑同步（烘焙场景）；或在编辑器里改场景 → 跑同步（导出地图）；然后过门禁：
 
 ```bash
-tools/check_levels.sh             # 一键门禁（16 步，全部通过时输出 LEVEL GATE OK）
+tools/check_levels.sh             # 一键门禁（17 步，全部通过时输出 LEVEL GATE OK）
 
 # 或分步：
 godot --headless --path . --script res://tools/sync_levels.gd             # 双向同步（冲突时按提示加 --prefer map|scene）
@@ -96,7 +96,7 @@ godot --headless --fixed-fps 60 --path . tests/level_data_test.tscn   # 地图/�
 godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 关键跳跃在真实引擎里重放
 ```
 
-门禁 `tools/check_levels.sh` 现在 **16 步**：① `sync --verify` ② 分析器 ③ `level_data_test` ④ `level_jump_test` ⑤ smoke ⑥ item ⑦ enemy ⑧ respawn ⑨ mushroom_move ⑩ respawn_form ⑪ enemy_anim ⑫ death_flow ⑬ pause ⑭ `elements_test` ⑮ `powerup_test` ⑯ `run_anim_test`。全部通过输出 `LEVEL GATE OK`。
+门禁 `tools/check_levels.sh` 现在 **17 步**：① `sync --verify` ② 分析器 ③ `level_data_test` ④ `level_jump_test` ⑤ smoke ⑥ item ⑦ enemy ⑧ respawn ⑨ mushroom_move ⑩ respawn_form ⑪ enemy_anim ⑫ death_flow ⑬ pause ⑭ `elements_test` ⑮ `powerup_test` ⑯ `run_anim_test` ⑰ 文档缩进检查（`tools/check_docs_indent.py`：受版本控制的 `.md` / `.txt` 里不允许出现 tab）。全部通过输出 `LEVEL GATE OK`。
 
 ### 图例（单字符，参数靠位置表达）
 
@@ -216,7 +216,7 @@ main_menu / level_1 / level_2 / level_3 / win_screen / game_over
 ## 测试
 
 ```bash
-tools/check_levels.sh                                 # 关卡一键门禁（16 步）：sync --verify + 分析器 + 14 项 headless 测试
+tools/check_levels.sh                                 # 关卡一键门禁（17 步）：sync --verify + 分析器 + 14 项 headless 测试 + 文档缩进检查
 godot --headless --path . tests/smoke_test.tscn        # 移动/跳跃/金币/顶砖/踩敌/检查点/旗杆/关卡切换
 godot --headless --path . tests/pause_test.tscn        # 暂停覆盖层开/关
 godot --headless --path . tests/death_flow_test.tscn   # 死亡扣命/Game Over/重开/通关
@@ -272,7 +272,8 @@ assets/     sprites/ tiles/ audio/ fonts/
 art/        raw/（ComfyUI 原图）、processed/（抠图中间产物）、captures/（截图）
 tools/      comfy_gen.py / process_art.py / make_audio.py / blender_walk_ref.py / extract_walk_motion.py
             build_tileset.gd / bake_level_from_map.gd / level_map_export.gd / export_level_map.gd /
-            sync_levels.gd / export_physics_constants.gd / check_levels.sh / analyze_level.py
+            sync_levels.gd / export_physics_constants.gd / check_levels.sh / analyze_level.py /
+            check_docs_indent.py
 tests/      headless 测试
 ART_SPEC.md 美术规格与验收清单
 ```
@@ -286,7 +287,7 @@ ART_SPEC.md 美术规格与验收清单
 - 分析器不建模敌人（现有板栗仔 / 乌龟也一样）：敌人堆、无敌星、飞行 / 跳跃敌人的公平性没有自动化验证。
 - 全程 headless，**没有做编辑器 GUI 目视检查**；管道高度由 `pipe.gd` 在运行时 `_ready()` 应用（脚本不是 `@tool`），所以在编辑器里看到的管道是默认高度，运行时才正确。
 - 1-1 高路上的两枚尖刺上方各加了一块 `=` 顶板：那是为了绕开旧的 `enemy_test` 选取逻辑（现已修好），属于可以后续清理的遗留设计。
-- Godot 的"保存时转换缩进"在本轮又触发过：`README.md` 12 处、`ART_SPEC.md` 9 处行首空格被改成 tab，`resources/ui_theme.tres` 被重存，均已修复。把 `.md` / `.txt` 留在 Godot 脚本编辑器里打开就可能被改坏；改完文档用脚本检查 tab，并关掉该设置（见 `EDITOR_NOTES.md`）。
+- Godot 的"保存时转换缩进"会反复把文档改坏，根因已查清：`.md` / `.txt` 一直开在 Godot 脚本编辑器里（`.godot/editor/editor_layout.cfg` 的 `open_scripts` 里能看到），编辑器设置 `Convert Indentation on Save` 又是开的，而 `Save before running` 会在运行项目时把打开的文件全部保存一遍——于是没人动过文档，行首空格也被换成了 tab（最近一次：提交后几分钟内 `ART_SPEC.md` 23 处、`README.md` 12 处，而且被改坏的版本还进了暂存区）。**防线**：门禁第 17 步与 `.githooks/pre-commit`（需 `git config core.hooksPath .githooks`）都会跑 `tools/check_docs_indent.py`，出现 tab 就失败，**再也提交不进去**；已经改坏的文件用 `python3 tools/check_docs_indent.py --fix` 还原行首缩进。**根因**仍需在编辑器里关一次：`Editor Settings → Text Editor → Behavior → Files → Convert Indentation on Save`，并关掉那几个 md/txt 标签页（该设置是用户级的，仓库里锁不住）。详见 `EDITOR_NOTES.md`。
 - 全新检出的工作区需要先跑一次 `godot --headless --path . --import`，否则全局类（`Level`、`LevelMapExport`、`LevelData` 等）解析不到。
 - `.tscn` 里 TileMapLayer 的格子数据是二进制块，`git diff` 不可读、冲突难合；可读的 diff 靠 `.txt`。两侧是双向同步的，改任一侧后都要跑一次 `tools/sync_levels.gd`，并把地图、场景与 `resources/levels/sync_state.json` 一起提交。
 - 1-2 / 1-3 的 4–6 格深坑按"助跑坑"设计：实测 4 格坑在坑沿前约 12px 内起跳的走跳也能过，但窗口只有 2 帧左右，正常游玩需要按住加速跑；5 格坑与 1-3 的 6 格终局坑按助跑跳考核。
