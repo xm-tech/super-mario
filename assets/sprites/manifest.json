@@ -285,8 +285,8 @@
         "art/raw/hero_run_video/h3_run_20261224.mp4"
       ],
       "builder": "tools/build_hero_run_from_video.py",
-      "cycle_seconds": 0.2667,
-      "anim_fps": 30.0
+      "cycle_seconds": 0.5,
+      "anim_fps": 16.0
     },
     {
       "path": "assets/sprites/one_up.png",

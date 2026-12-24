@@ -3,11 +3,10 @@
 
 Same deterministic pipeline as tools/build_hero_from_video.py (the walk
 builder): key magenta, scale EVERY frame by FACE WIDTH (largest skin blob) so
-the head-to-body ratio is identical in every frame, centre the teal jacket
-(torso) on the canvas, drop the feet on the bottom row, snap every opaque
-colour onto the idle/jump/hurt 32-colour palette, paint the outermost 1px
-alpha ring with the palette's darkest colour, then pick one closed cycle and
-sample 8 evenly spaced phases.
+the head-to-body ratio is identical in every frame, centre the torso, drop the
+feet on the bottom row, snap every opaque colour onto the idle/jump/hurt
+32-colour palette, paint the outermost 1px alpha ring with the palette's
+darkest colour, then pick one closed cycle and sample 8 evenly spaced phases.
 
 Differences from the walk sheet (deliberate, see ART_SPEC.md "Hero run"):
 
@@ -20,8 +19,20 @@ Differences from the walk sheet (deliberate, see ART_SPEC.md "Hero run"):
 * the cycle picker rejects a "double period": on the run clip pick_cycle's
   raw score prefers a 32-frame window (two identical 16-frame strides) whose
   8 samples are only 4 poses repeated twice.  The run picker passes
-  max_half_dup=0.70 so the sampled half-cycles have to differ (legs swap /
+  max_half_dup=0.74 so the sampled half-cycles have to differ (legs swap /
   silhouette changes) and the 8 frames are 8 distinct poses.
+* horizontal placement is on the SILHOUETTE CENTROID (mass centre), not on the
+  teal jacket mask that normalize() uses.  The teal classifier also catches the
+  pumping sleeves (and some trousers), so on a run it swings ~14px per cycle
+  and drags the whole figure - head included - left and right.  Mass-centring
+  pins the body on the canvas centre; the head then moves ~1px sideways across
+  the cycle (the source clip's own in-place head travel is ~7px).
+* the cycle picker is asked to keep the head steady: pick_cycle's optional
+  extra_penalty adds the per-frame idle-head template travel (x, y above an
+  8px band, low IoU) to the score, so windows that keep the head calm win.
+* vertical safety net: if the picked frames still move the head top more than
+  HEAD_BAND_PX, the outer frames are rescaled vertically (bottom row fixed,
+  1-2% at most, outline repainted) so the head top stays inside an 8px band.
 
 Usage (ComfyUI venv python, it has numpy / PIL / scipy / cv2):
     tools/build_hero_run_from_video.py
@@ -51,17 +62,89 @@ from build_hero_from_video import (  # noqa: E402
     normalize,
     pick_cycle,
     read_video_frames,
+    unify_outline,
 )
+from verify_run import head_match, masks as run_masks  # noqa: E402
+from verify_walk import head_crop, load_rgba, masks as walk_masks  # noqa: E402
 
 RUN_W, RUN_H = 128, 112          # run frame canvas (same height as the walk frame)
 RUN_SPEED = 520.0                # scripts/player/player.gd RUN_SPEED
-MAX_HALF_DUP = 0.70              # reject a period whose two halves are the same poses
+RUN_ANIM_FPS = 16.0              # scripts/player/player.gd RUN_ANIM_FPS
+MAX_HALF_DUP = 0.74              # reject a period whose two halves are the same poses
+HEAD_BAND_PX = 8                 # head-top travel budget after vertical stabilization
+HEAD_IOU_FLOOR = 0.90            # head template IoU below which the picker pays a penalty
+HEAD_PENALTY_DX = 0.10           # score cost per px of head sideways travel
+HEAD_PENALTY_DY = 0.03           # score cost per px of head-top travel beyond HEAD_BAND_PX
+HEAD_PENALTY_IOU = 2.0           # score cost per unit of head IoU below HEAD_IOU_FLOOR
 VIDEO = "art/raw/hero_run_video/h3_run_20261224.mp4"
 SHEET = "assets/sprites/player_run.png"
-# GIF preview only; the playback rate itself is decided when the animation is
-# wired (tools/verify_run.py measures the drawn stride and prints the slide
-# table for 20/24/30/36/40/45 fps).
-PREVIEW_FPS = 30
+# GIF preview only; the playback rate itself is wired in scripts/player/player.gd
+# (RUN_ANIM_FPS) and measured by tools/verify_run.py.
+PREVIEW_FPS = int(RUN_ANIM_FPS)
+
+
+def shift_x(frame, dx):
+    """Translate a frame horizontally by dx px (zero fill), limbs untouched."""
+    if dx == 0:
+        return frame
+    out = np.zeros_like(frame)
+    if dx > 0:
+        out[:, dx:] = frame[:, :-dx]
+    else:
+        out[:, :dx] = frame[:, -dx:]
+    return out
+
+
+def mass_center_x(frame):
+    """Place the silhouette centroid on the canvas centre (no clipping)."""
+    _, xs = np.where(frame[..., 3] > 128)
+    x0, x1 = int(xs.min()), int(xs.max())
+    dx = int(round(frame.shape[1] / 2.0 - float(xs.mean())))
+    dx = max(dx, -x0)
+    dx = min(dx, frame.shape[1] - 1 - x1)
+    return shift_x(frame, dx), dx
+
+
+def head_metrics(frame, template):
+    """Head position/silhouette with the same idle-head template as verify_run."""
+    m = run_masks(frame.astype(np.int16))
+    score, (mx, my) = head_match(m["alpha"], template)
+    return {
+        "x": round(mx + template.shape[1] / 2.0, 2),
+        "y": int(my),
+        "iou": round(score, 4),
+        "top": m["top"],
+    }
+
+
+def head_stability_penalty(head, picks):
+    """Score penalty for a candidate window: head sideways travel, head-top
+    travel beyond HEAD_BAND_PX, and a weak head silhouette."""
+    hx = [head[i]["x"] for i in picks]
+    hy = [head[i]["y"] for i in picks]
+    iou = min(head[i]["iou"] for i in picks)
+    dx = max(hx) - min(hx)
+    dy = max(hy) - min(hy)
+    return (HEAD_PENALTY_DX * dx
+            + HEAD_PENALTY_DY * max(0.0, dy - HEAD_BAND_PX)
+            + HEAD_PENALTY_IOU * max(0.0, HEAD_IOU_FLOOR - iou))
+
+
+def stabilize_vertical(frame, target_top, outline_rgb):
+    """Move the head top to target_top while keeping the bottom row on the
+    canvas bottom: nearest-row rescale of the figure's height, then repaint the
+    1px outline.  Returns (frame, changed)."""
+    ys = np.where(frame[..., 3] > 128)[0]
+    top = int(ys.min())
+    h = RUN_H - top
+    h2 = RUN_H - target_top
+    if h2 == h or h2 < 1:
+        return frame, False
+    j = np.arange(h2)
+    src = np.clip(np.floor((j + 0.5) * h / h2).astype(int), 0, h - 1)
+    out = np.zeros_like(frame)
+    out[RUN_H - h2:RUN_H] = frame[RUN_H - h:RUN_H][src]
+    return unify_outline(out, outline_rgb), True
 
 
 def main():
@@ -88,6 +171,11 @@ def main():
     anchor = np.asarray(stills["idle"]).astype(np.int32)
     fb = face_bbox(anchor)
     target_face_w = (fb[2] - fb[0]) * (SH / float(stills["idle"].size[1]))
+    # The head template is the shipped idle sprite's head silhouette - the exact
+    # template tools/verify_run.py and tests/run_anim_test.gd match every frame
+    # against.
+    idle_sprite = load_rgba(os.path.join(ROOT, "assets/sprites/player_idle.png"))
+    head_tpl = head_crop(walk_masks(idle_sprite))[0]
 
     raw = read_video_frames(os.path.join(ROOT, video_rel))
     norm, infos, orig, skipped = [], [], [], []
@@ -106,8 +194,37 @@ def main():
     if len(frames) < FRAMES * 2:
         raise SystemExit("only %d usable frames; regenerate the video" % len(frames))
 
-    picks, cycle = pick_cycle(frames, list(frames.keys()), shrink_by_orig, max_half_dup=MAX_HALF_DUP)
-    picked = [frames[p] for p in picks]
+    # 1. horizontal placement on the silhouette centroid (see module docstring).
+    for i in list(frames):
+        frames[i], shift = mass_center_x(frames[i])
+        info_by_orig[i]["mass_center_shift_px"] = shift
+
+    # 2. head stability per frame + window score.
+    head_by_orig = {i: head_metrics(frames[i], head_tpl) for i in frames}
+    picks, cycle = pick_cycle(
+        frames, list(frames.keys()), shrink_by_orig,
+        max_half_dup=MAX_HALF_DUP,
+        extra_penalty=lambda p: head_stability_penalty(head_by_orig, p),
+    )
+
+    # 3. vertical safety net: keep the head top inside an 8px band (usually a
+    #    no-op when the picker found a calm window).
+    tops = [head_by_orig[i]["top"] for i in picks]
+    if max(tops) - min(tops) > HEAD_BAND_PX:
+        band_lo = int(round((min(tops) + max(tops)) / 2.0 - HEAD_BAND_PX / 2.0))
+        band_lo = max(0, min(band_lo, RUN_H - 1 - HEAD_BAND_PX))
+    else:
+        band_lo = min(tops)
+    targets = [min(max(t, band_lo), band_lo + HEAD_BAND_PX) for t in tops]
+    picked, vertical_moves = [], []
+    for k, i in enumerate(picks):
+        f, moved = stabilize_vertical(frames[i], targets[k], outline)
+        if moved:
+            f, shift = mass_center_x(f)
+            info_by_orig[i]["mass_center_shift_px"] = info_by_orig[i]["mass_center_shift_px"] + shift
+            vertical_moves.append({"frame": i, "top": tops[k], "target_top": targets[k]})
+        picked.append(f)
+
     sheet = np.zeros((RUN_H, RUN_W * FRAMES, 4), np.uint8)
     for k, f in enumerate(picked):
         sheet[:, k * RUN_W:(k + 1) * RUN_W] = f
@@ -127,6 +244,9 @@ def main():
     os.makedirs(os.path.dirname(sheet_path), exist_ok=True)
     Image.fromarray(sheet).save(sheet_path, "PNG", optimize=True)
 
+    final_head = [head_metrics(f, head_tpl) for f in picked]
+    head_x = [h["x"] for h in final_head]
+    head_y = [h["y"] for h in final_head]
     metrics = {
         "sheet": sheet_rel,
         "video": video_rel,
@@ -142,6 +262,17 @@ def main():
         "frames_skipped": skipped,
         "frames_used": picks,
         "cycle": cycle,
+        "run_anim_fps": RUN_ANIM_FPS,
+        "head_template_size": [int(head_tpl.shape[1]), int(head_tpl.shape[0])],
+        "head_per_frame": final_head,
+        "head_dx_range": round(max(head_x) - min(head_x), 2),
+        "head_dy_range": max(head_y) - min(head_y),
+        "head_iou_min": min(h["iou"] for h in final_head),
+        "vertical_stabilization": {
+            "head_band_px": HEAD_BAND_PX,
+            "band": [band_lo, band_lo + HEAD_BAND_PX],
+            "moved": vertical_moves,
+        },
         "per_frame": [info_by_orig[i] for i in picks],
     }
 

@@ -13,13 +13,18 @@ contract (tools/verify_walk.py) adapted to a run:
   differs from the first half (the sheet is one 8-pose loop, not a 4-pose loop
   played twice).
 * **Cross-frame consistency** -- the head is still the idle head: the idle
-  head silhouette is template-matched in every frame (IoU >= 0.85) and its
-  centre stays within a small range of the torso centre; alpha-area CV,
-  adjacent-frame IoU (loop included) and step deviation as in the walk.
+  head silhouette is template-matched in every frame (IoU >= 0.85) and it must
+  stay still: the template centre may travel <= 8px sideways and <= 8px up and
+  down across the 8 frames (feedback: running "flickered" - the frames used to
+  jump 14px sideways and 12px vertically).  The torso (full teal mask, sleeves
+  included - the builder's own classifier) must not drift either; alpha-area
+  CV, adjacent-frame IoU (loop included) and step deviation as in the walk.
 * **Stride / foot slide** -- tracks the grounded boot across the 8 frames,
   reports the drawn ground travel per cycle and prints the slide table for
   candidate playback rates at RUN_SPEED (520 px/s from scripts/player/player.gd)
-  together with the ground-matched fps.
+  together with the ground-matched fps.  16fps is the recommended rate: close
+  to the source clip's own 12fps (16 source frames @24fps = 0.667s per cycle)
+  and readability beats the larger foot slide (see ART_SPEC "Hero run").
 
 Run frames differ from walk frames in ways the run checks allow for:
 a wider canvas (128 vs 96), a larger vertical bob (the run has a real bounce),
@@ -63,6 +68,8 @@ MIN_BOOT_TRAVEL = 15        # px each boot edge must travel
 MIN_GLOVE_SWING = 12        # px the glove centroid must swing (both fists in the mask)
 MIN_GLOVE_TRAVEL = 20       # px the rear-most glove edge must travel (the fists pump)
 MIN_HEAD_IOU_IDLE = 0.85    # idle head silhouette template match, every frame
+MAX_HEAD_DX_RANGE = 8.0     # px the idle-head template centre may move sideways
+MAX_HEAD_DY_RANGE = 8.0     # px the head top may move up/down across the cycle
 MAX_HEAD_OFFSET_RANGE = 14.0  # px head centre vs torso centre (the run leans)
 MAX_JACKET_CX_RANGE = 6.0   # px range of the visible jacket centre (arms pump in front)
 MAX_AREA_CV = 0.10          # coefficient of variation of the alpha area
@@ -75,8 +82,8 @@ MIN_PART_PIXELS = {"scarf": 60, "jacket": 200, "trousers": 100, "boots": 150, "g
 MIN_STRIDE_PX = 70          # drawn ground travel per cycle (px)
 MIN_RETREAT_FRAMES = 3      # frames where the grounded boot moves backward >= 5px
 RETREAT_EPS = 5.0
-FPS_CANDIDATES = (20, 24, 30, 36, 40, 45)
-RECOMMENDED_FPS = 30        # see ART_SPEC "Hero run": even 2 render frames at 60 Hz
+FPS_CANDIDATES = (12, 14, 16, 18, 20, 24, 30, 36, 45)
+RECOMMENDED_FPS = 16        # see ART_SPEC "Hero run": readability first, 0.5s/cycle
 
 
 def load_sheet(path):
@@ -98,7 +105,10 @@ def masks(f):
         "top": top,
         "bottom": bottom,
         "scarf": green,
-        "jacket": alpha & (hue >= 160) & (hue <= 200) & (sat >= 0.75) & (val >= 0.45),
+        # Full teal (shaded + lit), the same classifier the builder places
+        # frames with.  Bright-only teal (sat >= 0.75) is whichever sleeve is
+        # lit: it swings ~9-11px with the pumping arms even on a centred frame.
+        "jacket": alpha & (hue >= 160) & (hue <= 200) & (sat >= 0.45),
         "trousers": alpha & band(alpha, *TROUSER_BAND)
         & (hue >= 185) & (hue <= 215) & (sat >= 0.40) & (sat <= 0.72) & (val <= 0.50),
         "boots": alpha & band(alpha, *BOOT_BAND) & (hue >= 10) & (hue <= 40) & (sat >= 0.50),
@@ -303,9 +313,17 @@ def main():
     metrics["head_match_x"] = head_x
     metrics["head_match_y"] = head_y
     metrics["head_iou_min"] = min(head_iou)
+    head_dx_range = round(max(head_x) - min(head_x), 2)
+    head_dy_range = max(head_y) - min(head_y)
+    metrics["head_dx_range"] = head_dx_range
+    metrics["head_dy_range"] = head_dy_range
     check(min(head_iou) >= MIN_HEAD_IOU_IDLE,
           f"head silhouette vs idle {min(head_iou)} < {MIN_HEAD_IOU_IDLE}")
-    check(max(head_y) <= bob + 1,
+    check(head_dx_range <= MAX_HEAD_DX_RANGE,
+          f"head horizontal travel {head_dx_range}px > {MAX_HEAD_DX_RANGE}px")
+    check(head_dy_range <= MAX_HEAD_DY_RANGE,
+          f"head vertical travel {head_dy_range}px > {MAX_HEAD_DY_RANGE}px")
+    check(head_dy_range <= bob + 1,
           f"head match y range {min(head_y)}..{max(head_y)} does not follow the bob {bob}")
 
     head_off = [round(hx - j, 2) for hx, j in zip(head_x, jc)]

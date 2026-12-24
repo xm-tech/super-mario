@@ -272,7 +272,7 @@ def frame_iou(a, b):
     return float(np.logical_and(ma, mb).sum()) / union if union else 1.0
 
 
-def pick_cycle(frames, usable, shrink=None, max_half_dup=None):
+def pick_cycle(frames, usable, shrink=None, max_half_dup=None, extra_penalty=None):
     """Pick one full walk cycle in ORIGINAL frame numbers.
 
     The window must be contiguous (no skipped frames) so the eight samples are
@@ -285,6 +285,11 @@ def pick_cycle(frames, usable, shrink=None, max_half_dup=None):
     samples repeat four poses twice).  A candidate is rejected when the pose
     at phase k matches the pose half a sheet later (k + FRAMES/2) better than
     this IoU.  Default None keeps the walk / enemy picks unchanged.
+
+    extra_penalty: optional callable(frames_dict, picks) -> float (>= 0)
+    subtracted from a candidate's score.  The run builder uses it to prefer
+    windows whose sampled frames keep the head steady.  Default None keeps the
+    walk / enemy picks unchanged.
     """
     usable = sorted(usable)
     shrink = shrink or {}
@@ -320,16 +325,20 @@ def pick_cycle(frames, usable, shrink=None, max_half_dup=None):
                 if dup > max_half_dup:
                     continue
             worst_shrink = max(shrink.get(i, 0.0) for i in picks)
-            score = close - spread - 2.0 * worst_shrink
+            penalty = float(extra_penalty(picks)) if extra_penalty is not None else 0.0
+            score = close - spread - 2.0 * worst_shrink - penalty
             if best is None or score > best[0]:
-                best = (score, start, period, close, spread, half, worst_shrink)
+                best = (score, start, period, close, spread, half, worst_shrink, penalty)
     if best is None:
         raise SystemExit("no contiguous usable walk cycle; regenerate the video or widen the frame canvas")
-    score, start, period, close, spread, half, worst_shrink = best
+    score, start, period, close, spread, half, worst_shrink, penalty = best
     picks = [start + int(round(k * period / FRAMES)) for k in range(FRAMES)]
-    return picks, {"start": start, "period": period, "loop_iou": round(close, 4),
-                   "step_iou_std": round(spread, 4), "half_cycle_iou": round(half, 4),
-                   "score": round(score, 4), "worst_pick_shrink": round(worst_shrink, 4)}
+    info = {"start": start, "period": period, "loop_iou": round(close, 4),
+            "step_iou_std": round(spread, 4), "half_cycle_iou": round(half, 4),
+            "score": round(score, 4), "worst_pick_shrink": round(worst_shrink, 4)}
+    if extra_penalty is not None:
+        info["extra_penalty"] = round(penalty, 4)
+    return picks, info
 
 
 def build_walk(video_path, out_dir, tree, palette, outline_rgb, target_face_w):

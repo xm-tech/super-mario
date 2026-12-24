@@ -4,8 +4,12 @@ extends Node
 ##
 ## Sheet (built by tools/build_hero_run_from_video.py, checked by tools/verify_run.py):
 ##   * 8 frames of 128x112 (= 1024x112), every frame differs, feet on the bottom row.
+##   * head stability: the idle-head silhouette, template-matched in every frame exactly
+##     like tools/verify_run.py does, must stay still - template centre travel <= 8px
+##     sideways and <= 8px up/down, IoU >= 0.85 (feedback: the old sheet swung the head
+##     14px sideways / 12px vertically and played at 30fps, which read as flicker).
 ## Player scene wiring (scripts/player/player.gd):
-##   * a looping 30 fps "run" animation of eight 128x112 AtlasTexture slices next to
+##   * a looping 16 fps "run" animation of eight 128x112 AtlasTexture slices next to
 ##     the unchanged 8-frame 14 fps 96x112 "walk" one; idle/jump/hurt still exist;
 ##   * holding run reaches RUN_SPEED and shows "run"; releasing run drops back to
 ##     "walk" at WALK_SPEED (RUN_ANIM_EXIT must sit above WALK_SPEED); the hysteresis
@@ -20,6 +24,7 @@ extends Node
 const PLAYER_SCENE := "res://scenes/entities/player.tscn"
 const RUN_SHEET := "res://assets/sprites/player_run.png"
 const WALK_SHEET := "res://assets/sprites/player_walk.png"
+const IDLE_SHEET := "res://assets/sprites/player_idle.png"
 const FLOOR_Y := 960.0
 const FLOOR_CX := 0.0
 const FLOOR_W := 16384.0
@@ -31,6 +36,12 @@ const FRAMES := 8
 const MAX_FEET_ERROR := 1.0
 const MAX_TORSO_SHIFT := 3.0
 const MAX_SPEED_SCALE_ERR := 0.02
+# head stability (same metric as tools/verify_run.py)
+const HEAD_SEARCH_Y := 24
+const SCARF_ROW_PIXELS := 3
+const MAX_HEAD_DX := 8.0
+const MAX_HEAD_DY := 8
+const MIN_HEAD_IOU := 0.85
 # jacket (teal) classifier, same as tools/verify_run.py / walk_anim_test.gd
 const JACKET_HUE0 := 160.0
 const JACKET_HUE1 := 200.0
@@ -48,6 +59,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_release_input()
 	_test_sheet()
+	_test_head_stability()
 	await _test_scene_contract()
 	var arena := _make_arena()
 	var player := _spawn_player(arena)
@@ -85,6 +97,24 @@ func _release_input() -> void:
 func _frames(count: int) -> void:
 	for _i in count:
 		await get_tree().physics_frame
+
+
+func int_range(values: Array[int]) -> int:
+	var lo := values[0]
+	var hi := values[0]
+	for v in values:
+		lo = mini(lo, v)
+		hi = maxi(hi, v)
+	return hi - lo
+
+
+func float_range(values: Array[float]) -> float:
+	var lo := values[0]
+	var hi := values[0]
+	for v in values:
+		lo = minf(lo, v)
+		hi = maxf(hi, v)
+	return hi - lo
 
 
 ## Teal-jacket centroid x, opaque pixel count and lowest opaque row of one frame.
@@ -174,6 +204,139 @@ func _test_sheet() -> void:
 		walk_meta.append(_analyse_frame(wimg))
 
 
+# --- head stability (same metric as tools/verify_run.py) ---------------------
+
+func _alpha_mask(img: Image) -> PackedByteArray:
+	var w := img.get_width()
+	var h := img.get_height()
+	var m := PackedByteArray()
+	m.resize(w * h)
+	for y in h:
+		for x in w:
+			m[y * w + x] = 1 if img.get_pixel(x, y).a > 0.5 else 0
+	return m
+
+
+## Idle head silhouette: every opaque pixel above the first scarf row
+## (a row with >= 3 green pixels), cropped to its columns.
+func _idle_head_template() -> Dictionary:
+	var img := Image.load_from_file(ProjectSettings.globalize_path(IDLE_SHEET))
+	var w := img.get_width()
+	var h := img.get_height()
+	var alpha := _alpha_mask(img)
+	var top := h
+	for y in h:
+		for x in w:
+			if alpha[y * w + x] == 1:
+				top = mini(top, y)
+	var scarf_top := top + 25
+	for y in range(top, h):
+		var green := 0
+		for x in w:
+			if alpha[y * w + x] == 1:
+				var c := img.get_pixel(x, y)
+				var hue := c.h * 360.0
+				if hue >= 100.0 and hue <= 160.0 and c.s >= 0.60:
+					green += 1
+		if green >= SCARF_ROW_PIXELS:
+			scarf_top = y
+			break
+	var x0 := w
+	var x1 := -1
+	for y in range(top, scarf_top):
+		for x in w:
+			if alpha[y * w + x] == 1:
+				x0 = mini(x0, x)
+				x1 = maxi(x1, x)
+	x1 += 1
+	var tw := x1 - x0
+	var th := scarf_top - top
+	var tpl := PackedByteArray()
+	tpl.resize(tw * th)
+	var offsets := PackedInt32Array()  # opaque template pixels as ty * tw + tx
+	for y in th:
+		for x in tw:
+			var v := alpha[(top + y) * w + (x0 + x)]
+			tpl[y * tw + x] = v
+			if v == 1:
+				offsets.append(y * tw + x)
+	return {"w": tw, "h": th, "mask": tpl, "offsets": offsets, "count": offsets.size()}
+
+
+func _prefix2d(mask: PackedByteArray, w: int, h: int) -> PackedInt32Array:
+	var pw := w + 1
+	var pref := PackedInt32Array()
+	pref.resize(pw * (h + 1))
+	for y in h:
+		var row := 0
+		for x in w:
+			row += mask[y * w + x]
+			pref[(y + 1) * pw + (x + 1)] = pref[y * pw + (x + 1)] + row
+	return pref
+
+
+## Best placement of the idle head silhouette in a frame's alpha (top rows
+## only), returning IoU and the template centre x / top y - identical to
+## tools/verify_run.py head_match().
+func _head_match(alpha: PackedByteArray, w: int, h: int, tpl: Dictionary) -> Dictionary:
+	var tw: int = tpl["w"]
+	var th: int = tpl["h"]
+	var tpl_offsets: PackedInt32Array = tpl["offsets"]
+	var tpl_count: int = tpl["count"]
+	var pref := _prefix2d(alpha, w, h)
+	var pw := w + 1
+	var best := -1.0
+	var best_x := 0
+	var best_y := 0
+	for y in range(0, mini(HEAD_SEARCH_Y, h - th) + 1):
+		for x in range(0, w - tw + 1):
+			var win := pref[(y + th) * pw + (x + tw)] - pref[y * pw + (x + tw)] \
+					- pref[(y + th) * pw + x] + pref[y * pw + x]
+			var inter := 0
+			for off in tpl_offsets:
+				var ty := off / tw
+				var tx := off % tw
+				if alpha[(y + ty) * w + (x + tx)] == 1:
+					inter += 1
+			var union := tpl_count + win - inter
+			if union <= 0:
+				continue
+			var score := float(inter) / float(union)
+			if score > best:
+				best = score
+				best_x = x
+				best_y = y
+	return {"iou": best, "cx": float(best_x) + float(tw) / 2.0, "y": best_y}
+
+
+func _test_head_stability() -> void:
+	var sheet := Image.load_from_file(ProjectSettings.globalize_path(RUN_SHEET))
+	_check("head_sheet_loads", sheet != null and not sheet.is_empty())
+	if sheet == null or sheet.is_empty():
+		return
+	var tpl := _idle_head_template()
+	_check("idle_head_template_sized", int(tpl["w"]) == 28 and int(tpl["h"]) == 21,
+			"%dx%d" % [int(tpl["w"]), int(tpl["h"])])
+	var xs: Array[float] = []
+	var ys: Array[int] = []
+	var ious: Array[float] = []
+	for i in FRAMES:
+		var img := sheet.get_region(Rect2i(i * RUN_FW, 0, RUN_FW, FH))
+		var m := _head_match(_alpha_mask(img), RUN_FW, FH, tpl)
+		xs.append(m["cx"])
+		ys.append(int(m["y"]))
+		ious.append(m["iou"])
+	var dx := float_range(xs)
+	var dy := float(int_range(ys))
+	var iou_min: float = ious.min()
+	_check("head_visits_expected_band", ys.max() <= HEAD_SEARCH_Y, "ys=%s" % str(ys))
+	_check("head_sideways_travel", dx <= MAX_HEAD_DX, "dx=%.2fpx <= %.1fpx  xs=%s" % [dx, MAX_HEAD_DX, str(xs)])
+	_check("head_vertical_travel", dy <= MAX_HEAD_DY, "dy=%.0fpx <= %dpx  ys=%s" % [dy, MAX_HEAD_DY, str(ys)])
+	_check("head_silhouette_matches_idle", iou_min >= MIN_HEAD_IOU,
+			"iou_min=%.4f >= %.2f  ious=%s" % [iou_min, MIN_HEAD_IOU, str(ious)])
+	print("DETAIL head xs=%s ys=%s iou=%s" % [str(xs), str(ys), str(ious)])
+
+
 # --- scene wiring ------------------------------------------------------------
 
 func _test_scene_contract() -> void:
@@ -192,7 +355,8 @@ func _test_scene_contract() -> void:
 	if sf.has_animation("run"):
 		_check("run_frame_count_is_8", sf.get_frame_count("run") == FRAMES,
 				"%d" % sf.get_frame_count("run"))
-		_check("run_fps_is_30", is_equal_approx(sf.get_animation_speed("run"), Player.RUN_ANIM_FPS),
+		_check("run_fps_is_16", is_equal_approx(sf.get_animation_speed("run"), 16.0)
+				and is_equal_approx(sf.get_animation_speed("run"), Player.RUN_ANIM_FPS),
 				"%.2f" % sf.get_animation_speed("run"))
 		_check("run_loops", sf.get_animation_loop("run"))
 		var run_tex := load(RUN_SHEET) as Texture2D
