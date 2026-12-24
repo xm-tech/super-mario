@@ -24,6 +24,14 @@ const STAR_TIME := 8.0
 const DEATH_DELAY := 1.6
 const BIG_SCALE := 1.34
 const WALK_FRAMES := 8
+const RUN_FRAMES := 8
+const WALK_ANIM_FPS := 14.0
+const RUN_ANIM_FPS := 30.0
+## Enter the run cycle above RUN_ANIM_ENTER, keep it above RUN_ANIM_EXIT
+## (hysteresis so a speed hovering near the threshold does not flicker).
+## RUN_ANIM_EXIT must sit above WALK_SPEED so releasing run drops back to walk.
+const RUN_ANIM_ENTER := 380.0
+const RUN_ANIM_EXIT := 350.0
 const SMALL_HEIGHT := 100.0
 const BIG_HEIGHT := 148.0
 const BODY_WIDTH := 40.0
@@ -91,6 +99,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
 		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
 		move_and_slide()
+		sprite.speed_scale = 1.0
 		_play_anim("idle")
 		return
 
@@ -169,17 +178,31 @@ func _handle_head_bumps() -> void:
 
 func _update_animation(input_dir: float) -> void:
 	if state == State.HURT:
+		sprite.speed_scale = 1.0
 		_play_anim("hurt")
 		return
 	if not is_on_floor():
+		sprite.speed_scale = 1.0
 		_play_anim("jump")
-	elif absf(velocity.x) > 25.0:
+		return
+	var ground_speed := absf(velocity.x)
+	if _wants_run_anim(ground_speed):
+		_play_anim("run")
+		sprite.speed_scale = clampf(ground_speed / RUN_SPEED, 0.6, 1.2)
+	elif ground_speed > 25.0:
 		_play_anim("walk")
-		sprite.speed_scale = clampf(absf(velocity.x) / WALK_SPEED, 0.8, 1.9)
+		sprite.speed_scale = clampf(ground_speed / WALK_SPEED, 0.8, 1.9)
 	else:
 		_play_anim("idle")
 		if absf(input_dir) < 0.01:
 			sprite.speed_scale = 1.0
+
+
+func _wants_run_anim(ground_speed: float) -> bool:
+	if sprite.sprite_frames == null or not sprite.sprite_frames.has_animation("run"):
+		return false
+	var threshold := RUN_ANIM_EXIT if sprite.animation == &"run" else RUN_ANIM_ENTER
+	return ground_speed > threshold
 
 
 func _play_anim(name: String) -> void:
@@ -258,6 +281,7 @@ func reset_for_spawn() -> void:
 	_jumped_this_frame = false
 	sprite.modulate = Color(1, 1, 1, 1)
 	_resize_for_form(true)
+	sprite.speed_scale = 1.0
 	sprite.play("idle")
 
 
@@ -330,6 +354,7 @@ func die() -> void:
 func freeze_for_win() -> void:
 	state = State.WIN
 	velocity.x = 0.0
+	sprite.speed_scale = 1.0
 	_play_anim("idle")
 
 
@@ -371,21 +396,27 @@ func _build_animations() -> void:
 	_add_single(frames, "idle", "res://assets/sprites/player_idle.png")
 	_add_single(frames, "jump", "res://assets/sprites/player_jump.png")
 	_add_single(frames, "hurt", "res://assets/sprites/player_hurt.png")
-	var walk_path := "res://assets/sprites/player_walk.png"
-	if ResourceLoader.exists(walk_path):
-		var sheet := load(walk_path) as Texture2D
-		if sheet != null:
-			frames.add_animation("walk")
-			frames.set_animation_speed("walk", 14.0)
-			frames.set_animation_loop("walk", true)
-			var frame_height := sheet.get_height()
-			var frame_width := sheet.get_width() / WALK_FRAMES
-			for i in WALK_FRAMES:
-				var atlas := AtlasTexture.new()
-				atlas.atlas = sheet
-				atlas.region = Rect2(i * frame_width, 0, frame_width, frame_height)
-				frames.add_frame("walk", atlas)
+	_add_sheet(frames, "walk", "res://assets/sprites/player_walk.png", WALK_FRAMES, WALK_ANIM_FPS)
+	_add_sheet(frames, "run", "res://assets/sprites/player_run.png", RUN_FRAMES, RUN_ANIM_FPS)
 	sprite.sprite_frames = frames
+
+
+func _add_sheet(frames: SpriteFrames, anim: String, path: String, count: int, fps: float) -> void:
+	if count <= 0 or not ResourceLoader.exists(path):
+		return
+	var sheet := load(path) as Texture2D
+	if sheet == null:
+		return
+	frames.add_animation(anim)
+	frames.set_animation_speed(anim, fps)
+	frames.set_animation_loop(anim, true)
+	var frame_height := sheet.get_height()
+	var frame_width := sheet.get_width() / count
+	for i in count:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet
+		atlas.region = Rect2(i * frame_width, 0, frame_width, frame_height)
+		frames.add_frame(anim, atlas)
 
 
 func _add_single(frames: SpriteFrames, anim: String, path: String) -> void:

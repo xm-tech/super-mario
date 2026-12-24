@@ -1,0 +1,250 @@
+{
+  "sheet": "assets/sprites/player_run.png",
+  "video": "art/raw/hero_run_video/h3_run_20261224.mp4",
+  "video_fps": 24.0,
+  "frames": 8,
+  "frame_size": [
+    128,
+    112
+  ],
+  "sheet_size": [
+    1024,
+    112
+  ],
+  "palette_colors": 32,
+  "outline_rgb": [
+    2,
+    2,
+    1
+  ],
+  "target_face_w_px": 12.513,
+  "frames_total": 124,
+  "frames_usable": 103,
+  "frames_skipped": [
+    {
+      "frame": 2,
+      "reason": "frame2: needs 16% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 3,
+      "reason": "frame3: needs 16% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 4,
+      "reason": "frame4: needs 16% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 5,
+      "reason": "frame5: needs 15% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 48,
+      "reason": "frame48: needs 6% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 49,
+      "reason": "frame49: needs 6% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 50,
+      "reason": "frame50: needs 7% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 110,
+      "reason": "frame110: needs 5% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 111,
+      "reason": "frame111: needs 18% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 112,
+      "reason": "frame112: needs 16% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 113,
+      "reason": "frame113: needs 16% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 114,
+      "reason": "frame114: needs 19% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 115,
+      "reason": "frame115: needs 19% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 116,
+      "reason": "frame116: needs 16% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 117,
+      "reason": "frame117: needs 19% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 118,
+      "reason": "frame118: needs 19% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 119,
+      "reason": "frame119: needs 16% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 120,
+      "reason": "frame120: needs 15% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 121,
+      "reason": "frame121: needs 16% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 122,
+      "reason": "frame122: needs 16% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    },
+    {
+      "frame": 123,
+      "reason": "frame123: needs 16% shrink to fit 128x112; regenerate a more compact pose or widen the canvas"
+    }
+  ],
+  "frames_used": [
+    64,
+    66,
+    68,
+    70,
+    72,
+    74,
+    76,
+    78
+  ],
+  "cycle": {
+    "start": 64,
+    "period": 16,
+    "loop_iou": 0.8859,
+    "step_iou_std": 0.0419,
+    "half_cycle_iou": 0.4189,
+    "score": 0.844,
+    "worst_pick_shrink": 0.0
+  },
+  "per_frame": [
+    {
+      "source_size": [
+        550,
+        645
+      ],
+      "face_w_src": 74,
+      "scale": 0.16909,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        93,
+        109
+      ],
+      "torso_center_src_x": 60.72,
+      "torso_offset_px": -0.28
+    },
+    {
+      "source_size": [
+        369,
+        634
+      ],
+      "face_w_src": 74,
+      "scale": 0.16909,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        62,
+        107
+      ],
+      "torso_center_src_x": 38.3,
+      "torso_offset_px": 0.3
+    },
+    {
+      "source_size": [
+        396,
+        656
+      ],
+      "face_w_src": 78,
+      "scale": 0.16042,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        64,
+        105
+      ],
+      "torso_center_src_x": 28.43,
+      "torso_offset_px": 0.43
+    },
+    {
+      "source_size": [
+        523,
+        612
+      ],
+      "face_w_src": 76,
+      "scale": 0.16464,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        86,
+        101
+      ],
+      "torso_center_src_x": 46.37,
+      "torso_offset_px": 0.37
+    },
+    {
+      "source_size": [
+        521,
+        652
+      ],
+      "face_w_src": 74,
+      "scale": 0.16909,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        88,
+        110
+      ],
+      "torso_center_src_x": 46.93,
+      "torso_offset_px": -0.07
+    },
+    {
+      "source_size": [
+        353,
+        641
+      ],
+      "face_w_src": 72,
+      "scale": 0.17379,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        61,
+        111
+      ],
+      "torso_center_src_x": 29.49,
+      "torso_offset_px": 0.49
+    },
+    {
+      "source_size": [
+        380,
+        663
+      ],
+      "face_w_src": 74,
+      "scale": 0.16909,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        64,
+        112
+      ],
+      "torso_center_src_x": 39.75,
+      "torso_offset_px": -0.25
+    },
+    {
+      "source_size": [
+        539,
+        601
+      ],
+      "face_w_src": 75,
+      "scale": 0.16683,
+      "shrink_to_fit": 0.0,
+      "placed_size": [
+        90,
+        100
+      ],
+      "torso_center_src_x": 62.19,
+      "torso_offset_px": 0.19
+    }
+  ]
+}

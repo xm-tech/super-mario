@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Build the hero run sheet from one H3-Max first/last-frame run video.
+
+Same deterministic pipeline as tools/build_hero_from_video.py (the walk
+builder): key magenta, scale EVERY frame by FACE WIDTH (largest skin blob) so
+the head-to-body ratio is identical in every frame, centre the teal jacket
+(torso) on the canvas, drop the feet on the bottom row, snap every opaque
+colour onto the idle/jump/hurt 32-colour palette, paint the outermost 1px
+alpha ring with the palette's darkest colour, then pick one closed cycle and
+sample 8 evenly spaced phases.
+
+Differences from the walk sheet (deliberate, see ART_SPEC.md "Hero run"):
+
+* frame canvas is 128x112 instead of 96x112.  A run stride is much wider than
+  a walk step: around the torso the widest run frame needs 125px at the same
+  face-width scale.  On a 96px canvas the wide-stride frames would have to
+  shrink 8-29% to fit (the character would visibly pump) or be clipped, so the
+  run frame is 128px wide and 112px tall - identical height, identical face
+  width (12.513px, the idle/walk scale), identical feet-on-bottom-row rule.
+* the cycle picker rejects a "double period": on the run clip pick_cycle's
+  raw score prefers a 32-frame window (two identical 16-frame strides) whose
+  8 samples are only 4 poses repeated twice.  The run picker passes
+  max_half_dup=0.70 so the sampled half-cycles have to differ (legs swap /
+  silhouette changes) and the 8 frames are 8 distinct poses.
+
+Usage (ComfyUI venv python, it has numpy / PIL / scipy / cv2):
+    tools/build_hero_run_from_video.py
+    tools/build_hero_run_from_video.py --video art/raw/hero_run_video/h3_run_20261224.mp4
+    tools/build_hero_run_from_video.py --staging
+"""
+import argparse
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy.spatial import cKDTree
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from build_hero_from_video import (  # noqa: E402
+    FRAMES,
+    SH,
+    SOURCES,
+    FitError,
+    build_palette,
+    darkest,
+    face_bbox,
+    key_crop,
+    normalize,
+    pick_cycle,
+    read_video_frames,
+)
+
+RUN_W, RUN_H = 128, 112          # run frame canvas (same height as the walk frame)
+RUN_SPEED = 520.0                # scripts/player/player.gd RUN_SPEED
+MAX_HALF_DUP = 0.70              # reject a period whose two halves are the same poses
+VIDEO = "art/raw/hero_run_video/h3_run_20261224.mp4"
+SHEET = "assets/sprites/player_run.png"
+# GIF preview only; the playback rate itself is decided when the animation is
+# wired (tools/verify_run.py measures the drawn stride and prints the slide
+# table for 20/24/30/36/40/45 fps).
+PREVIEW_FPS = 30
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--video", default=VIDEO, help="H3 run video (first/last frame = anchor)")
+    ap.add_argument("--out", help="override the sheet path")
+    ap.add_argument("--staging", action="store_true",
+                    help="write into art/processed/hero instead of assets/sprites")
+    args = ap.parse_args()
+
+    video_rel = args.video
+    if args.out:
+        sheet_rel = args.out
+    elif args.staging:
+        sheet_rel = "art/processed/hero/player_run.png"
+    else:
+        sheet_rel = SHEET
+
+    stills = {name: key_crop(os.path.join(ROOT, rel)) for name, rel in SOURCES.items()}
+    palette = build_palette(list(stills.values()))
+    tree = cKDTree(palette.astype(np.float64))
+    outline = darkest(palette)
+
+    anchor = np.asarray(stills["idle"]).astype(np.int32)
+    fb = face_bbox(anchor)
+    target_face_w = (fb[2] - fb[0]) * (SH / float(stills["idle"].size[1]))
+
+    raw = read_video_frames(os.path.join(ROOT, video_rel))
+    norm, infos, orig, skipped = [], [], [], []
+    for i, im in enumerate(raw):
+        try:
+            arr, info = normalize(im, (RUN_W, RUN_H), target_face_w, tree, palette, outline, "frame%d" % i)
+        except FitError as exc:
+            skipped.append({"frame": i, "reason": str(exc)})
+            continue
+        norm.append(arr)
+        infos.append(info)
+        orig.append(i)
+    frames = {orig[k]: norm[k] for k in range(len(norm))}
+    info_by_orig = {orig[k]: infos[k] for k in range(len(norm))}
+    shrink_by_orig = {orig[k]: infos[k]["shrink_to_fit"] for k in range(len(norm))}
+    if len(frames) < FRAMES * 2:
+        raise SystemExit("only %d usable frames; regenerate the video" % len(frames))
+
+    picks, cycle = pick_cycle(frames, list(frames.keys()), shrink_by_orig, max_half_dup=MAX_HALF_DUP)
+    picked = [frames[p] for p in picks]
+    sheet = np.zeros((RUN_H, RUN_W * FRAMES, 4), np.uint8)
+    for k, f in enumerate(picked):
+        sheet[:, k * RUN_W:(k + 1) * RUN_W] = f
+
+    # Hard invariants of the delivered sheet (same contract as the walk sheet).
+    for k, f in enumerate(picked):
+        if not (f[-1, :, 3] > 0).any():
+            raise SystemExit("frame %d: bottom row is not on the canvas bottom" % k)
+    pal_set = {tuple(int(v) for v in c) for c in palette}
+    for k, f in enumerate(picked):
+        op = f[..., 3] > 0
+        for c in np.unique(f[op][:, :3], axis=0):
+            if tuple(int(v) for v in c) not in pal_set:
+                raise SystemExit("frame %d: colour %s is not in the idle/jump/hurt palette" % (k, list(c)))
+
+    sheet_path = os.path.join(ROOT, sheet_rel)
+    os.makedirs(os.path.dirname(sheet_path), exist_ok=True)
+    Image.fromarray(sheet).save(sheet_path, "PNG", optimize=True)
+
+    metrics = {
+        "sheet": sheet_rel,
+        "video": video_rel,
+        "video_fps": round(float(cv2_fps(video_rel)), 3),
+        "frames": FRAMES,
+        "frame_size": [RUN_W, RUN_H],
+        "sheet_size": [RUN_W * FRAMES, RUN_H],
+        "palette_colors": int(len(palette)),
+        "outline_rgb": [int(v) for v in outline],
+        "target_face_w_px": round(target_face_w, 3),
+        "frames_total": len(raw),
+        "frames_usable": len(norm),
+        "frames_skipped": skipped,
+        "frames_used": picks,
+        "cycle": cycle,
+        "per_frame": [info_by_orig[i] for i in picks],
+    }
+
+    proc_dir = os.path.join(ROOT, "art/processed/hero")
+    cap_dir = os.path.join(ROOT, "art/captures/hero")
+    os.makedirs(proc_dir, exist_ok=True)
+    os.makedirs(cap_dir, exist_ok=True)
+    with open(os.path.join(proc_dir, "hero_run_metrics.json"), "w") as fh:
+        json.dump(metrics, fh, indent=2)
+
+    # 8x preview strip + looping gif for eyeballing the cycle.
+    bg = Image.new("RGBA", (sheet.shape[1], RUN_H), (242, 242, 242, 255))
+    bg.alpha_composite(Image.fromarray(sheet))
+    bg.resize((bg.width * 8, bg.height * 8), Image.Resampling.NEAREST).save(
+        os.path.join(cap_dir, "run_8f_preview_8x.png"))
+    gif_tiles = []
+    for f in picked:
+        tile = Image.new("RGBA", (RUN_W, RUN_H), (242, 242, 242, 255))
+        tile.alpha_composite(Image.fromarray(f))
+        gif_tiles.append(tile.convert("RGB"))
+    p0 = gif_tiles[0].convert("P", palette=Image.Palette.ADAPTIVE, colors=64)
+    gif_frames = [p0] + [t.quantize(palette=p0, dither=Image.Dither.NONE) for t in gif_tiles[1:]]
+    gif_frames[0].save(
+        os.path.join(cap_dir, "run_8f.gif"),
+        save_all=True, append_images=gif_frames[1:],
+        duration=int(round(1000.0 / PREVIEW_FPS)), loop=0)
+
+    print(json.dumps(metrics, indent=2))
+    print("wrote", sheet_rel)
+
+
+def cv2_fps(video_rel):
+    import cv2
+
+    cap = cv2.VideoCapture(os.path.join(ROOT, video_rel))
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    cap.release()
+    return fps
+
+
+if __name__ == "__main__":
+    main()

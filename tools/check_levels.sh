@@ -44,5 +44,7 @@ if [ -f tests/elements_test.tscn ]; then
 else
   echo "== step 14: elements_test SKIP (tests/elements_test.tscn not present)"
 fi
+run_step 15 "powerup_test" "$GODOT_BIN" --headless --fixed-fps 60 --path . tests/powerup_test.tscn
+run_step 16 "run_anim_test" "$GODOT_BIN" --headless --fixed-fps 60 --path . tests/run_anim_test.tscn
 
 echo "LEVEL GATE OK"

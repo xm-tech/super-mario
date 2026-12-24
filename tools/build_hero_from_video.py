@@ -272,13 +272,19 @@ def frame_iou(a, b):
     return float(np.logical_and(ma, mb).sum()) / union if union else 1.0
 
 
-def pick_cycle(frames, usable, shrink=None):
+def pick_cycle(frames, usable, shrink=None, max_half_dup=None):
     """Pick one full walk cycle in ORIGINAL frame numbers.
 
     The window must be contiguous (no skipped frames) so the eight samples are
     evenly spaced in time, its end pose must match its start pose, and the
     cycle has to actually move: a standing-still segment scores a near-perfect
     loop and would otherwise win over the real walk.
+
+    max_half_dup: optional guard for cycles whose two halves are the same
+    motion (the picked period is really two identical sub-cycles, so the eight
+    samples repeat four poses twice).  A candidate is rejected when the pose
+    at phase k matches the pose half a sheet later (k + FRAMES/2) better than
+    this IoU.  Default None keeps the walk / enemy picks unchanged.
     """
     usable = sorted(usable)
     shrink = shrink or {}
@@ -307,6 +313,12 @@ def pick_cycle(frames, usable, shrink=None):
                 continue
             spread = float(np.std(step))
             picks = [start + int(round(k * period / FRAMES)) for k in range(FRAMES)]
+            if max_half_dup is not None:
+                half_n = FRAMES // 2
+                dup = max(frame_iou(frames[picks[k]], frames[picks[k + half_n]])
+                          for k in range(half_n))
+                if dup > max_half_dup:
+                    continue
             worst_shrink = max(shrink.get(i, 0.0) for i in picks)
             score = close - spread - 2.0 * worst_shrink
             if best is None or score > best[0]:

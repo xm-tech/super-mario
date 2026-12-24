@@ -11,6 +11,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 EXPECTED = {
     "assets/sprites/player_walk.png": (768, 112),
+    "assets/sprites/player_run.png": (1024, 112),
+    "assets/sprites/one_up.png": (64, 64),
     "assets/sprites/player_idle.png": (64, 112),
     "assets/sprites/player_jump.png": (64, 112),
     "assets/sprites/player_hurt.png": (64, 112),

@@ -1,0 +1,16 @@
+{
+  "model": "MiniMax-H3-Max",
+  "prompt": "FL2VA:\nHow the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the 5.00-second mark of the target video.\n\nintegrated_multimodal_description: [Shot 1] 16-bit pixel art character animation, crisp chunky pixels, thick dark outlines, bright saturated colors, flat even lighting. Static locked-off camera with no zoom, no pan and no camera movement at all; the framing and the plain solid pure magenta background (#FF00FF) stay exactly as in Picture 1 for the whole shot, with no shadow and no ground line. The character from Picture 1, an original young explorer wearing an orange explorer hat with goggles on the brim, a green scarf, a teal jacket, dark slate-blue trousers, brown ankle boots and pale yellow fingerless gloves, keeps the same design, the same head size, the same proportions, the same outline weight and the same colors for the whole shot. Starting from the standing pose of Picture 1, the character starts running in place on the spot, side view, facing right, full body always inside the frame: a fast, energetic run with a real airborne moment, the legs drive alternately in a quick rhythm with a long wide stride and the knees lifting high, the feet leave the ground and land again, the elbows stay bent and the arms pump strongly in opposition to the legs, the body leans slightly forward and bobs up and down a little more than a walk, and the head and hat stay level and keep their size and position. The character never travels left or right and never leaves the center of the frame. The motion is continuous, fast and evenly paced and repeats the same running cycle several times, and the final pose settles exactly on Picture 2, the same standing pose as the first frame.\n\noverall_soundscape: Quick light rhythmic footsteps on a flat floor, no voice and no other sounds.\n\nnon_diegetic_music: N/A\n",
+  "duration": 5,
+  "resolution": "768P",
+  "ratio": "adaptive",
+  "reference_type": "first_frame",
+  "input_image": {
+    "url": "https://matrix-internal-cn.oss-cn-shanghai.aliyuncs.com/user_file_upload_tmp/2026-12-24/433bc055-daa6-4276-a43f-39f372c06aa4.png",
+    "mime_type": "image/png"
+  },
+  "last_frame_image": {
+    "url": "https://matrix-internal-cn.oss-cn-shanghai.aliyuncs.com/user_file_upload_tmp/2026-12-24/433bc055-daa6-4276-a43f-39f372c06aa4.png",
+    "mime_type": "image/png"
+  }
+}

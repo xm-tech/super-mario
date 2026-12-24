@@ -74,6 +74,7 @@ LANCZOS + light unsharp; do not leave soft photographic edges.
 | 20 | `assets/sprites/coin_popup.png` | **32×48** | small gold coin for the block-pop effect (reuse #7 downscaled is fine) |
 | 21 | `assets/sprites/goomba_walk.png` | 8 frames × **96×101** (768×101) | Built by `tools/build_enemy_from_video.py` from one H3-Max first/last-frame walk video of the anchor frame (`art/raw/enemy_anchor/goomba_anchor_clean.png` → `art/raw/enemy_video/h3_walk_goomba_20261224.mp4`); see "Enemy walk rebuild" below. |
 | 22 | `assets/sprites/koopa_walk.png` | 8 frames × **96×134** (768×134) | same builder, anchor `art/raw/koopa_raw.png`, video `art/raw/enemy_video/h3_walk_koopa_20261224.mp4`. |
+| 23 | `assets/sprites/player_run.png` | 8 frames × **128×112** (1024×112) | Built by `tools/build_hero_run_from_video.py` from one H3-Max first/last-frame run video of the anchor frame (`art/raw/hero_run_video/h3_run_20261224.mp4`); same face-width/palette/outline rules as the walk sheet, wider 128px frame for the run stride; see "Hero run" below. |
 
 Also generate (optional, only after the mandatory list is done):
 - `assets/sprites/player_big_walk.png` (8 × 96×160) and `player_big_idle.png` (96×160) — same hero but super/tall form. If skipped, the game scales the small art, which is acceptable.
@@ -90,7 +91,8 @@ Also generate (optional, only after the mandatory list is done):
 3. Trim to alpha bbox, resize to target size preserving aspect, center horizontally,
    bottom-align vertically on the exact canvas.
 4. The hero sprites are built by `tools/build_hero_from_video.py` (see "Hero rebuild"
-   below) and must not be rebuilt by `tools/process_art.py`: every frame is keyed,
+   below) and the run sheet by `tools/build_hero_run_from_video.py` (see "Hero run"
+   below); both must not be rebuilt by `tools/process_art.py`: every frame is keyed,
    scaled by **face width** (never by bounding-box height), torso-centred, dropped on
    the ground line, snapped to one 32-colour palette and given a uniform 1px outline.
 5. For `atlas_terrain.png`: render each of the 4 tiles to 64×64 and paste at
@@ -109,6 +111,8 @@ Also generate (optional, only after the mandatory list is done):
       R>200,B>200,G<60 == 0).
 - [ ] Walk strip has 8 distinct consistent frames, no clipping, feet on the ground line,
       and passes the cross-frame consistency checks in `tools/verify_walk.py`.
+- [ ] Run strip has 8 distinct consistent 128×112 frames, no clipping, feet on the ground
+      line, and passes `tools/verify_run.py` (structure + gait + idle-head match + stride).
 - [ ] Tiles look like a coherent set; atlas is exactly 128×128.
 - [ ] Contact sheet reviewed visually; report any asset you consider weak.
 - [ ] All raw generations kept under `art/raw/` with descriptive names.
@@ -188,7 +192,100 @@ cycle at 14fps, i.e. roughly 55% of the travel is sliding. Matching the ground e
 ~2.2× mismatch is identical at every speed and cannot be fixed through it. 14fps is kept;
 the chest-width metric
 includes the swinging sleeves, so its range is ~3px rather than ~1px; the rear leg is drawn
-in a very dark shade in two frames.
+in a very dark shade in two frames. The run sheet below uses the same pipeline with a
+16-frame source cycle and a wider frame; its slide numbers are recorded in "Hero run".
+
+## Hero run (2026-12)
+
+The hero used to have one sheet for both gaits: running played the walk frames faster
+(`speed_scale`), so run and walk looked nearly identical except for speed. The run now has
+its own 8-frame sheet built with the same **anchor frame + H3-Max first/last-frame video +
+deterministic post-process** pipeline as the walk.
+
+1. **Run video** — one MiniMax-H3-Max task (768P, 5 s, `reference_type: first_frame`,
+   `input_image` = `last_frame_image` = `art/raw/hero_anchor/anchor_1.png`), prompt in
+   `art/raw/hero_run_video/h3_prompt.txt`, request in `art/raw/hero_run_video/h3_request.json`,
+   clip `art/raw/hero_run_video/h3_run_20261224.mp4` (768×768, 24 fps, 124 frames; task id
+   `477256285065821`, node id `477256343904865`). The character stands, runs in place on the
+   spot (leaning forward, elbows bent and fists pumping, long wide stride with high knees and
+   horizontal back-kick, scarf streaming behind) and settles back on the standing pose.
+2. **Deterministic post-process** — `tools/build_hero_run_from_video.py`: same rules as the
+   walk builder (key magenta, scale every frame by **face width** 12.513px so the head/body
+   scale matches idle/walk, centre the torso, drop the feet on the bottom row, snap to the
+   idle/jump/hurt 32-colour palette, 1px darkest outline) with two run-specific changes:
+   - **frame canvas 128×112** instead of 96×112. At the walk scale the widest run frame needs
+     125px around the torso; on a 96px canvas the wide-stride frames would have to shrink
+     8–29% (visible pumping) or be clipped. Height (112), bottom-row ground line and face
+     width are identical to idle/walk, so the character does not change size when switching
+     animations; no picked frame shrinks.
+   - **cycle guard `max_half_dup=0.70`** (`pick_cycle` gained an optional
+     `max_half_dup=None` parameter; default off, walk/enemy picks are unchanged). On this
+     clip the raw picker prefers a 32-frame double period whose 8 samples are only 4 poses
+     repeated twice; the guard rejects it and picks the real 16-source-frame stride window
+     (frames 64–78 sampled every 2 frames: `[64, 66, 68, 70, 72, 74, 76, 78]`, loop IoU
+     0.886, half-cycle IoU 0.419, step IoU std 0.042).
+   Output is **8 frames × 128×112 = 1024×112**, byte-identical on rebuild
+   (sha256 `b54b3e1acde5780855275f86426b885bfdd0161654c326f7b275e9ff179fa006`).
+3. **Playback rate / foot slide** — grounded-boot tracking on the shipped sheet
+   (`tools/verify_run.py`): the boot on the ground line sits at x
+   `[81.5, 67.0, 44.2, 89.4, 90.0, 67.5, 34.0, 78.6]`, i.e. it retreats 14.5 / 22.8 / 22.5 /
+   33.5px on the four stance frames and holds (0.6 / 2.9px) on the two peak-stride frames,
+   with two re-landings in front (+45.2 / +44.6px). Drawn ground travel = **93.3px per
+   cycle** (11.66px/frame), about the same as the walk's ~90px — the run's leg spread is
+   much wider (boot-to-boot span 91px max vs 63px walk) but its source cycle is 16 frames
+   instead of 29, so the extra stride is spent on a shorter cycle.
+   At `RUN_SPEED` = 520px/s (scripts/player/player.gd) a frame advances the character
+   `520/F` px, so the slide fraction at fps F is `1 − 93.3·F/(520·8)`:
+
+   | fps | 20 | 24 | 30 | 36 | 40 | 45 |
+   |---|---|---|---|---|---|---|
+   | cycle | 0.400s | 0.333s | 0.267s | 0.222s | 0.200s | 0.178s |
+   | slide | 55% | 46% | 33% | 19% | 10% | ~0% |
+
+   Ground-matched fps = 520 × 8 / 93.3 ≈ **44.6**. **Recommended: play `run` at 30fps**
+   (0.267s/cycle, exactly 2 render frames per sprite frame at 60Hz; residual slide 33% vs
+   the walk's 52%) with `speed_scale = clamp(|v| / RUN_SPEED, 0.6, 1.2)` — `speed_scale` is
+   proportional to speed, so the ratio drawn-stride/speed is constant at every speed; at
+   36–40fps slide drops to 19–10% but sprite frames land unevenly on a 60Hz tick, and 45fps
+   removes the slide yet reads frantic (8 frames in 0.18s). Removing slide at 30fps would
+   need a re-recorded clip with a longer drawn ground travel (or resampling with a bigger
+   stride), not a `speed_scale` tweak.
+4. **Wiring** — `scripts/player/player.gd` builds a looping `run` animation from the sheet
+   (`RUN_FRAMES = 8`, `RUN_ANIM_FPS = 30.0`, 128×112 `AtlasTexture` slices; `walk` is
+   unchanged at 8 frames, 14fps, 96×112). On the floor the run plays above
+   `RUN_ANIM_ENTER = 380` px/s and holds down to `RUN_ANIM_EXIT = 350` px/s (hysteresis; the
+   exit must stay above `WALK_SPEED = 330` so releasing run drops back to `walk`), with
+   `speed_scale = clamp(|vx| / RUN_SPEED, 0.6, 1.2)`; slower speeds keep the walk/idle
+   rules. `speed_scale` is reset to 1.0 for jump, hurt, idle, `reset_for_spawn()` and
+   `freeze_for_win()`. Centring stays `centered = true` with no `sprite.offset`: the
+   96 → 128 canvas grows symmetrically around the torso, so the torso stays within ~1.3px
+   (small) / ~1.7px (big, 1.34×) of the same spot relative to `player.x` across walk ↔ run,
+   and the boot row stays on the floor (0.07px). `tests/run_anim_test.tscn` (gate step 16)
+   pins the sheet, the slices/fps/loop, the thresholds + hysteresis, the `speed_scale`
+   rules and the walk/run alignment for both forms.
+
+Verification: `python tools/verify_run.py` — sheet 1024×112, 8 frames of 128×112, feet on
+row 111 in every frame, bob range 12px (≤14), all parts present (scarf/jacket/trousers/
+boots/gloves), 0 magenta, every opaque pixel on the idle/jump/hurt palette, legs open/close
+(leg span 23–90px), boot span max 91px (≥60; walk 63px), both boots travel (35 / 34px),
+rear-most glove edge travels 44px (walk 16px) and glove centroid swings 16px, idle-head
+silhouette template match IoU 0.905–0.942 (≥0.85), head-vs-torso offset
+range 10.7px (≤14; the run leans forward), jacket centre range 4.9px, alpha area CV 0.071,
+adjacent IoU 0.37–0.48 in [0.30, 0.97], step deviation ≤0.077, half-cycle IoU ≤0.63 (≤0.75,
+not a 4-pose loop twice), drawn stride 93.3px with 4 retreat frames.
+
+Preview: `art/captures/hero/run_8f.gif`, `art/captures/hero/run_8f_preview_8x.png`;
+metrics: `art/processed/hero/hero_run_metrics.json` (builder) and
+`art/captures/run_metrics.json` (verifier).
+
+Known limitations: the source clip draws a bounding run — the same leg stays in front and
+the other kicks back across the whole cycle — instead of a strict left–right alternation;
+the legs cross during the two gathered phases, the grounded boot holds on the two peak
+stride frames, and the head leans up to ~11px ahead of the torso (the walk's 4px limit is
+raised to 14px for the run); the face-width scale varies 0.160–0.174 across the eight frames
+(faces are a little narrower when the head leans), so the head is matched as a silhouette
+(IoU ≥0.85) rather than locked to a ±1px width like the walk; the scarf streams up to chin
+height, so the walk's "rows above the first green row" head crop is not usable on this sheet.
 
 ## Enemy walk rebuild (2026-12)
 

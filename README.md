@@ -86,7 +86,7 @@ godot --headless --path . --export-release "macOS" build/SuperMarioPixelAdventur
 日常流程：改 ASCII 地图 → 跑同步（烘焙场景）；或在编辑器里改场景 → 跑同步（导出地图）；然后过门禁：
 
 ```bash
-tools/check_levels.sh             # 一键门禁（14 步，全部通过时输出 LEVEL GATE OK）
+tools/check_levels.sh             # 一键门禁（16 步，全部通过时输出 LEVEL GATE OK）
 
 # 或分步：
 godot --headless --path . --script res://tools/sync_levels.gd             # 双向同步（冲突时按提示加 --prefer map|scene）
@@ -96,7 +96,7 @@ godot --headless --fixed-fps 60 --path . tests/level_data_test.tscn   # 地图/�
 godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 关键跳跃在真实引擎里重放
 ```
 
-门禁 `tools/check_levels.sh` 现在 **14 步**：① `sync --verify` ② 分析器 ③ `level_data_test` ④ `level_jump_test` ⑤ smoke ⑥ item ⑦ enemy ⑧ respawn ⑨ mushroom_move ⑩ respawn_form ⑪ enemy_anim ⑫ death_flow ⑬ pause ⑭ `elements_test`。全部通过输出 `LEVEL GATE OK`。
+门禁 `tools/check_levels.sh` 现在 **16 步**：① `sync --verify` ② 分析器 ③ `level_data_test` ④ `level_jump_test` ⑤ smoke ⑥ item ⑦ enemy ⑧ respawn ⑨ mushroom_move ⑩ respawn_form ⑪ enemy_anim ⑫ death_flow ⑬ pause ⑭ `elements_test` ⑮ `powerup_test` ⑯ `run_anim_test`。全部通过输出 `LEVEL GATE OK`。
 
 ### 图例（单字符，参数靠位置表达）
 
@@ -216,7 +216,7 @@ main_menu / level_1 / level_2 / level_3 / win_screen / game_over
 ## 测试
 
 ```bash
-tools/check_levels.sh                                 # 关卡一键门禁（14 步）：sync --verify + 分析器 + 12 项 headless 测试
+tools/check_levels.sh                                 # 关卡一键门禁（16 步）：sync --verify + 分析器 + 14 项 headless 测试
 godot --headless --path . tests/smoke_test.tscn        # 移动/跳跃/金币/顶砖/踩敌/检查点/旗杆/关卡切换
 godot --headless --path . tests/pause_test.tscn        # 暂停覆盖层开/关
 godot --headless --path . tests/death_flow_test.tscn   # 死亡扣命/Game Over/重开/通关
@@ -230,6 +230,8 @@ godot --headless --path . tests/respawn_test.tscn      # 每条命/检查点复�
 godot --headless --path . tests/level_data_test.tscn   # 关卡 ASCII 无空白、满宽、实体落位；烘焙场景重导出与地图逐字节 parity；17 键 physics_constants.json 与运行时常量一致（含 spring_velocity）
 godot --headless --fixed-fps 60 --path . tests/level_jump_test.tscn   # 三关 32 个关键跳跃在真实引擎里重放，报出最低技巧
 godot --headless --fixed-fps 60 --path . tests/elements_test.tscn     # 新元素行为：弹簧/尖刺/移动平台/隐藏砖/多金币砖/1UP/无敌星/飞行/跳跃敌人（79 项）
+godot --headless --fixed-fps 60 --path . tests/powerup_test.tscn      # 1UP 只加命不变大、蘑菇在各种状态下都能变大
+godot --headless --fixed-fps 60 --path . tests/run_anim_test.tscn     # 跑步动画 8×128×112、walk↔run 切换与滞回、脚底贴地（105 项）
 godot --headless --fixed-fps 60 --path . tests/physics_probe.tscn   # 跳跃包络/二段跳/coyote/墙与坑实测
 python3 tools/analyze_level.py                          # 关卡可达性与设计 lint（两种体型）
 
@@ -279,7 +281,7 @@ ART_SPEC.md 美术规格与验收清单
 
 - 变大形态通过缩放小形态贴图实现（未单独生成大形态帧），近看比例略粗。
 - 标题画面 `assets/sprites/title_bg.png` 已用新主角重做（原图 `art/raw/hero_title/hero_title_bg.png`，旧图归档在 `art/legacy_player/title_bg.png`）；按图像生成工具的规则我没有自行目视检查它。
-- 行走动画存在滑步（已实测，不是估算）：成品 8 帧里支撑脚每帧后退约 11px（源视频 29 帧周期内支撑脚每帧后退约 18 视频像素，按构建缩放 0.1625、每取样帧间隔 3.625 视频帧换算得 10.6px；成品图上用靴底最低行跟踪与脚部模板平移匹配复测为 11.25px / 12px），即画出来的步幅约 85–90px/周期；而 330px/s、14fps、8 帧/周期下每周期前进 188.6px，约 55% 的位移是滑出来的。完全贴地需约 30fps（跑步 520px/s 时约 47fps）；`speed_scale` 与速度成正比，滑步比例在任何速度下都是同一 ~2.2 倍，无法靠它修正。当前保留 14fps。
+- 行走动画存在滑步（已实测，不是估算）：成品 8 帧里支撑脚每帧后退约 11px（源视频 29 帧周期内支撑脚每帧后退约 18 视频像素，按构建缩放 0.1625、每取样帧间隔 3.625 视频帧换算得 10.6px；成品图上用靴底最低行跟踪与脚部模板平移匹配复测为 11.25px / 12px），即画出来的步幅约 85–90px/周期；而 330px/s、14fps、8 帧/周期下每周期前进 188.6px，约 55% 的位移是滑出来的。完全贴地需约 30fps（跑步 520px/s 时约 47fps）；`speed_scale` 与速度成正比，滑步比例在任何速度下都是同一 ~2.2 倍，无法靠它修正。当前保留 14fps；跑步改用独立的 8 帧 × 128×112 帧表（30fps）。
 - 分析器把移动平台路径的每一格都当作可站立面（**偏乐观**）：真实平台只有 64×16 宽、速度 96 px/s、两端各停 0.4 s。报告里有 `platform-dependent jumps` 统计（1-1 大小形态均 88 处；1-3 小形态 219 处、大形态 217 处），这些跳跃必须用 `tests/level_jump_test.tscn` 的真实引擎用例复核。
 - 分析器不建模敌人（现有板栗仔 / 乌龟也一样）：敌人堆、无敌星、飞行 / 跳跃敌人的公平性没有自动化验证。
 - 全程 headless，**没有做编辑器 GUI 目视检查**；管道高度由 `pipe.gd` 在运行时 `_ready()` 应用（脚本不是 `@tool`），所以在编辑器里看到的管道是默认高度，运行时才正确。
@@ -289,3 +291,4 @@ ART_SPEC.md 美术规格与验收清单
 - `.tscn` 里 TileMapLayer 的格子数据是二进制块，`git diff` 不可读、冲突难合；可读的 diff 靠 `.txt`。两侧是双向同步的，改任一侧后都要跑一次 `tools/sync_levels.gd`，并把地图、场景与 `resources/levels/sync_state.json` 一起提交。
 - 1-2 / 1-3 的 4–6 格深坑按"助跑坑"设计：实测 4 格坑在坑沿前约 12px 内起跳的走跳也能过，但窗口只有 2 帧左右，正常游玩需要按住加速跑；5 格坑与 1-3 的 6 格终局坑按助跑跳考核。
 - 引擎首次启动会重新导入资源，耗时数秒；WAV 采用 Godot 默认 QOA 压缩，听感与源文件略有差异。
+- 跑步动画（`assets/sprites/player_run.png`，8 帧 × 128×112，30fps）：实测步幅 93.3px/周期，520px/s 下 30fps 仍有约 33% 滑步（约 45fps 才接近 0）；源视频是"同侧腿领跑"的弹跳式跑，不是严格左右交替，要更自然的跑姿需要重录视频。跑步帧画布比走路宽 32px，切换动画时身体偏移实测 1.3–1.7px（未加额外偏移）。
